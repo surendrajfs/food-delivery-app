@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 
 import restaurants from "../data/restaurants";
 import foodItems from "../data/foodItems";
+import { useCart } from "../context/CartContext";
 
 function RestaurantDetails() {
 
@@ -19,7 +20,7 @@ function RestaurantDetails() {
   const [selectedCategory, setSelectedCategory] = useState("All");
 
   // Store quantities added to cart on this page
-  const [cart, setCart] = useState({});
+  const { addToCart, cartItems } = useCart();
 
   // Handle invalid restaurant ID
   if (!restaurant) {
@@ -45,13 +46,6 @@ function RestaurantDetails() {
           (food) => food.category === selectedCategory
         );
 
-  // Add food to cart
-  const addToCart = (food) => {
-    setCart((previousCart) => ({
-      ...previousCart,
-      [food.id]: (previousCart[food.id] || 0) + 1
-    }));
-  };
 
   return (
     <div className="restaurant-details-page">
@@ -130,12 +124,12 @@ function RestaurantDetails() {
                 <strong>₹{food.price}</strong>
 
                 <button
-                  className="add-cart-btn"
-                  onClick={() => addToCart(food)}
-                >
-                  {cart[food.id]
-                    ? `Added (${cart[food.id]})`
-                    : "ADD +"}
+                    className="add-cart-btn"
+                    onClick={() => addToCart(food)}
+                    >
+                    {cartItems.find((item) => item.id === food.id)
+                     ? `Added (${cartItems.find((item) => item.id === food.id).quantity})`
+                     : "ADD +"}
                 </button>
 
               </div>
