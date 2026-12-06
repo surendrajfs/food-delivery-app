@@ -1,7 +1,21 @@
 
 import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import api from "../services/api";
 
 function Home() {
+  const [backendMessage, setBackendMessage] = useState("");
+
+useEffect(() => {
+  api.get("/test")
+    .then((response) => {
+      setBackendMessage(response.data);
+    })
+    .catch((error) => {
+      console.error("Backend connection failed:", error);
+      setBackendMessage("Backend connection failed!");
+    });
+}, []);
   return (
     <div className="home">
 
@@ -14,6 +28,7 @@ function Home() {
             <br />
             <span>Delivered Fast.</span>
           </h1>
+          <p>{backendMessage}</p>
 
           <p>
             Discover the best restaurants around you and enjoy
@@ -51,6 +66,7 @@ function Home() {
       </section>
 
     </div>
+    
   );
 }
 
