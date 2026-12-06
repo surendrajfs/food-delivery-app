@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import restaurants from "../data/restaurants";
+import { Link } from "react-router-dom";
 
 function Restaurants() {
 
@@ -75,8 +76,11 @@ function Restaurants() {
 
           filteredRestaurants.map((restaurant) => (
 
-            <div className="restaurant-card" key={restaurant.id}>
-
+            <Link
+              to={`/restaurants/${restaurant.id}`}
+              className="restaurant-card-link"
+              key={restaurant.id}
+>
               <img
                 src={restaurant.image}
                 alt={restaurant.name}
@@ -103,7 +107,7 @@ function Restaurants() {
                 </p>
 
               </div>
-            </div>
+            </Link>
 
           ))
 
