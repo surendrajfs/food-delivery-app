@@ -230,3 +230,181 @@ body h1 {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Restaurant Listing Page */
+
+.restaurants-page {
+  padding: 45px 8%;
+  min-height: 80vh;
+}
+
+.restaurant-header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.restaurant-header h1 {
+  font-size: 36px;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+
+.restaurant-header p {
+  color: #777;
+  font-size: 15px;
+}
+
+/* Search */
+
+.search-container {
+  max-width: 650px;
+  margin: 0 auto 30px;
+}
+
+.search-container input {
+  width: 100%;
+  padding: 16px 22px;
+  border: 1px solid #e5e5e5;
+  border-radius: 30px;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  background: white;
+  transition: 0.3s;
+}
+
+.search-container input:focus {
+  border-color: #ff6b35;
+  box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.1);
+}
+
+/* Categories */
+
+.category-container {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 40px;
+}
+
+.category-btn {
+  padding: 10px 23px;
+  border: 1px solid #ddd;
+  border-radius: 25px;
+  background: white;
+  color: #444;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.category-btn:hover,
+.category-btn.active {
+  background: #ff6b35;
+  border-color: #ff6b35;
+  color: white;
+}
+
+/* Restaurant Grid */
+
+.restaurant-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 28px;
+}
+
+/* Restaurant Card */
+
+.restaurant-card {
+  background: white;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.06);
+  transition: 0.3s;
+  cursor: pointer;
+}
+
+.restaurant-card:hover {
+  transform: translateY(-7px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+}
+
+.restaurant-card img {
+  width: 100%;
+  height: 210px;
+  object-fit: cover;
+}
+
+.restaurant-info {
+  padding: 20px;
+}
+
+.restaurant-info h3 {
+  font-size: 19px;
+  margin-bottom: 7px;
+}
+
+.cuisine {
+  color: #888;
+  font-size: 13px;
+  margin-bottom: 15px;
+}
+
+.restaurant-details {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: #555;
+  margin-bottom: 12px;
+}
+
+.rating {
+  background: #168b48;
+  color: white;
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.price {
+  color: #777;
+  font-size: 13px;
+}
+
+.no-results {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: #777;
+  padding: 40px 10px;
+}
+
+/* Responsive Design */
+
+@media (max-width: 900px) {
+  .restaurant-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .restaurants-page {
+    padding: 30px 5%;
+  }
+
+  .restaurant-header h1 {
+    font-size: 27px;
+  }
+
+  .restaurant-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .restaurant-card img {
+    height: 220px;
+  }
+}
+
