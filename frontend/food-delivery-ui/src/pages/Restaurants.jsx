@@ -2,6 +2,7 @@
 import { useState } from "react";
 import restaurants from "../data/restaurants";
 import { Link } from "react-router-dom";
+import "./Restaurants.css";
 
 function Restaurants() {
 
