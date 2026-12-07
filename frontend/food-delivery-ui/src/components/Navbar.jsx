@@ -1,45 +1,29 @@
 
 import { Link, useNavigate } from "react-router-dom";
-import { useState, useEffect } from "react";
+
 import { useCart } from "../context/CartContext";
+import { useAuth } from "../context/AuthContext";
 
 function Navbar() {
-  const { cartItems } = useCart();
-  const navigate = useNavigate();
 
-  const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem("user");
-    return savedUser ? JSON.parse(savedUser) : null;
-  });
+  const { cartItems } = useCart();
+  const { user, isAuthenticated, logout } = useAuth();
+
+  const navigate = useNavigate();
 
   const cartCount = cartItems.reduce(
     (total, item) => total + item.quantity,
     0
   );
 
-  useEffect(() => {
-    const handleStorageChange = () => {
-      const savedUser = localStorage.getItem("user");
-      setUser(savedUser ? JSON.parse(savedUser) : null);
-    };
-
-    window.addEventListener("storage", handleStorageChange);
-
-    return () => {
-      window.removeEventListener("storage", handleStorageChange);
-    };
-  }, []);
-
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-
-    setUser(null);
+    logout();
     navigate("/login");
   };
 
   return (
     <nav className="navbar">
+
       <div className="logo">
         <Link to="/">
           Foodie<span>Express</span>
@@ -47,14 +31,16 @@ function Navbar() {
       </div>
 
       <div className="nav-links">
+
         <Link to="/">Home</Link>
+
         <Link to="/restaurants">Restaurants</Link>
 
         <Link to="/cart" className="nav-link">
           🛒 Cart ({cartCount})
         </Link>
 
-        {user ? (
+        {isAuthenticated ? (
           <>
             <span className="user-name">
               👤 {user.name || user.email}
@@ -76,6 +62,7 @@ function Navbar() {
             </Link>
           </>
         )}
+
       </div>
     </nav>
   );

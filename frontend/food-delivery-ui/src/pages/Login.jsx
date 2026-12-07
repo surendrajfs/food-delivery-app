@@ -1,11 +1,17 @@
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+
 import api from "../services/api";
+import { useAuth } from "../context/AuthContext";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+
 import "./Auth.css";
 
 function Login() {
+  const location = useLocation();
+
   const navigate = useNavigate();
+  const { login } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -20,27 +26,21 @@ function Login() {
         password,
       });
 
-      // Save JWT token
-      localStorage.setItem("token", response.data.token);
+      const userData = {
+        userId: response.data.userId,
+        name: response.data.name,
+        email: response.data.email,
+        role: response.data.role,
+      };
 
-      // Save customer details
-      localStorage.setItem(
-        "user",
-        JSON.stringify({
-          userId: response.data.userId,
-          name: response.data.name,
-          email: response.data.email,
-          role: response.data.role,
-        })
-      );
-
-      // Notify Navbar about login
-      window.dispatchEvent(new Event("storage"));
+      // Update global authentication state
+      login(response.data.token, userData);
 
       setMessage("Login successful!");
 
-      // Navigate to home page
-      navigate("/");
+      navigate(location.state?.from?.pathname || "/", {
+  replace: true,
+});
     } catch (error) {
       setMessage(
         error.response?.data || "Login failed. Please try again."
@@ -51,14 +51,18 @@ function Login() {
   return (
     <div className="auth-container">
       <div className="auth-card">
+
         <h1>Welcome Back!</h1>
+
         <p className="auth-subtitle">
           Login to your FoodieExpress account
         </p>
 
         <form className="auth-form" onSubmit={handleLogin}>
+
           <div>
             <label>Email</label>
+
             <input
               type="email"
               value={email}
@@ -70,6 +74,7 @@ function Login() {
 
           <div>
             <label>Password</label>
+
             <input
               type="password"
               value={password}
@@ -82,6 +87,7 @@ function Login() {
           <button className="auth-button" type="submit">
             Login
           </button>
+
         </form>
 
         {message && (
@@ -89,8 +95,9 @@ function Login() {
         )}
 
         <p className="auth-footer">
-          Don't have an account? <a href="/register">Register</a>
+          Don't have an account? <Link to="/register">Register</Link>
         </p>
+
       </div>
     </div>
   );
