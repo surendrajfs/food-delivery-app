@@ -8,9 +8,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 public class TestController {
 
-    @GetMapping("/test")
-    public String testApi() {
+	@GetMapping("/test")
+	public String testApi() {
 
-        return "FoodieExpress Backend Connected Successfully!";
-    }
+		return "FoodieExpress Backend Connected Successfully!";
+	}
+
+	@GetMapping("/protected/test")
+	public String protectedTest() {
+		return "JWT Authentication Successful! Welcome to FoodieExpress.";
+	}
+
 }
