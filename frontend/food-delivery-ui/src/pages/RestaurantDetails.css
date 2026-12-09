@@ -1,0 +1,196 @@
+
+.restaurant-details-page {
+  max-width: 1200px;
+  margin: 30px auto;
+  padding: 20px;
+}
+
+/* Restaurant Header */
+.details-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 25px;
+  padding: 25px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.details-header h1 {
+  margin-bottom: 8px;
+  color: #222;
+}
+
+.details-header p {
+  color: #666;
+}
+
+.details-header img {
+  display: block;
+  width: 250px;
+  height: 170px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.details-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-top: 15px;
+  color: #555;
+}
+
+.rating {
+  color: #e69500;
+  font-weight: bold;
+}
+
+/* Menu Heading */
+.menu-heading {
+  margin: 35px 0 20px;
+}
+
+.menu-heading h2 {
+  margin-bottom: 8px;
+  color: #222;
+}
+
+.menu-heading p {
+  color: #777;
+}
+
+/* Food Categories */
+.category-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 25px;
+}
+
+.category-btn {
+  padding: 9px 20px;
+  border: 1px solid #ddd;
+  border-radius: 20px;
+  background: white;
+  color: #333;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.category-btn:hover {
+  border-color: #e65c00;
+  color: #e65c00;
+}
+
+.category-btn.active {
+  background: #e65c00;
+  color: white;
+  border-color: #e65c00;
+}
+
+/* Food Grid */
+.food-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 22px;
+}
+
+/* Food Card */
+.food-card {
+  overflow: hidden;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.food-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.15);
+}
+
+/* Food Image */
+.food-card img {
+  display: block;
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  background: #f3f3f3;
+}
+
+/* Food Information */
+.food-info {
+  padding: 15px;
+}
+
+.food-info h3 {
+  margin-bottom: 8px;
+  color: #222;
+}
+
+.food-info p {
+  color: #666;
+  min-height: 40px;
+  line-height: 1.5;
+}
+
+/* Price and Add to Cart */
+.food-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.food-bottom strong {
+  color: #222;
+  font-size: 18px;
+}
+
+.add-cart-btn {
+  padding: 9px 18px;
+  background: #e65c00;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.add-cart-btn:hover {
+  background: #c94e00;
+}
+
+/* Error Message */
+.error-message {
+  color: #d93025;
+  margin-bottom: 15px;
+}
+
+/* Mobile Responsive */
+@media (max-width: 600px) {
+  .restaurant-details-page {
+    padding: 12px;
+  }
+
+  .details-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .details-header img {
+    width: 100%;
+    height: 200px;
+  }
+
+  .details-meta {
+    gap: 12px;
+  }
+
+  .food-grid {
+    grid-template-columns: 1fr;
+  }
+}
