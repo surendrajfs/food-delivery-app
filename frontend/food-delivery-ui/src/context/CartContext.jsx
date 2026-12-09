@@ -1,66 +1,148 @@
 
-import { createContext, useContext, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback
+} from "react";
+
+import api from "../services/api";
 
 const CartContext = createContext();
 
 export function CartProvider({ children }) {
 
   const [cartItems, setCartItems] = useState([]);
+  const [isCartLoading, setIsCartLoading] = useState(false);
+  const [cartError, setCartError] = useState("");
+
+  // Convert backend CartItem response into frontend food format
+  const mapCartItem = (cartItem) => ({
+    ...cartItem.foodItem,
+    id: cartItem.foodItem.id,
+    cartItemId: cartItem.id,
+    quantity: cartItem.quantity
+  });
+
+  // Fetch cart from Spring Boot
+  const refreshCart = useCallback(async () => {
+
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      setCartItems([]);
+      return;
+    }
+
+    try {
+      setIsCartLoading(true);
+      setCartError("");
+
+      const response = await api.get("/cart");
+
+      const formattedItems = response.data.map(mapCartItem);
+
+      setCartItems(formattedItems);
+
+    } catch (error) {
+      console.error("Error fetching cart:", error);
+      setCartError("Unable to load cart.");
+
+    } finally {
+      setIsCartLoading(false);
+    }
+
+  }, []);
+
+  // Load cart when component starts
+  useEffect(() => {
+    refreshCart();
+  }, [refreshCart]);
 
   // Add food to cart
-  const addToCart = (food) => {
-    setCartItems((previousItems) => {
+  const addToCart = async (food) => {
 
-      const existingItem = previousItems.find(
-        (item) => item.id === food.id
-      );
+    try {
+      setCartError("");
 
-      if (existingItem) {
-        return previousItems.map((item) =>
-          item.id === food.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
-      }
+      await api.post(`/cart/add/${food.id}`);
 
-      return [...previousItems, { ...food, quantity: 1 }];
-    });
+      await refreshCart();
+
+    } catch (error) {
+      console.error("Error adding food:", error);
+      setCartError("Unable to add food to cart.");
+      throw error;
+    }
   };
 
   // Increase quantity
-  const increaseQuantity = (id) => {
-    setCartItems((items) =>
-      items.map((item) =>
-        item.id === id
-          ? { ...item, quantity: item.quantity + 1 }
-          : item
-      )
-    );
+  const increaseQuantity = async (id) => {
+
+    try {
+      setCartError("");
+
+      await api.put(`/cart/increase/${id}`);
+
+      await refreshCart();
+
+    } catch (error) {
+      console.error("Error increasing quantity:", error);
+      setCartError("Unable to increase quantity.");
+      throw error;
+    }
   };
 
   // Decrease quantity
-  const decreaseQuantity = (id) => {
-    setCartItems((items) =>
-      items
-        .map((item) =>
-          item.id === id
-            ? { ...item, quantity: item.quantity - 1 }
-            : item
-        )
-        .filter((item) => item.quantity > 0)
-    );
+  const decreaseQuantity = async (id) => {
+
+    try {
+      setCartError("");
+
+      await api.put(`/cart/decrease/${id}`);
+
+      await refreshCart();
+
+    } catch (error) {
+      console.error("Error decreasing quantity:", error);
+      setCartError("Unable to decrease quantity.");
+      throw error;
+    }
   };
 
   // Remove food
-  const removeFromCart = (id) => {
-    setCartItems((items) =>
-      items.filter((item) => item.id !== id)
-    );
+  const removeFromCart = async (id) => {
+
+    try {
+      setCartError("");
+
+      await api.delete(`/cart/remove/${id}`);
+
+      await refreshCart();
+
+    } catch (error) {
+      console.error("Error removing food:", error);
+      setCartError("Unable to remove food from cart.");
+      throw error;
+    }
   };
 
   // Clear entire cart
-  const clearCart = () => {
-    setCartItems([]);
+  const clearCart = async () => {
+
+    try {
+      setCartError("");
+
+      await api.delete("/cart/clear");
+
+      setCartItems([]);
+
+    } catch (error) {
+      console.error("Error clearing cart:", error);
+      setCartError("Unable to clear cart.");
+      throw error;
+    }
   };
 
   // Calculate total price
@@ -78,7 +160,10 @@ export function CartProvider({ children }) {
         decreaseQuantity,
         removeFromCart,
         clearCart,
-        totalAmount
+        totalAmount,
+        isCartLoading,
+        cartError,
+        refreshCart
       }}
     >
       {children}

@@ -1,16 +1,16 @@
 
 import { useCart } from "../context/CartContext";
-import { Link } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 function Cart() {
-    const navigate = useNavigate();
+  const navigate = useNavigate();
 
   const {
     cartItems,
     increaseQuantity,
     decreaseQuantity,
     removeFromCart,
+    clearCart,
     totalAmount
   } = useCart();
 
@@ -39,7 +39,7 @@ function Cart() {
 
             <div className="cart-item" key={item.id}>
 
-              <img src={item.image} alt={item.name} />
+              <img src={item.image || item.imageUrl} alt={item.name} />
 
               <div className="cart-item-info">
                 <h3>{item.name}</h3>
@@ -47,17 +47,13 @@ function Cart() {
 
                 <div className="quantity-controls">
 
-                  <button
-                    onClick={() => decreaseQuantity(item.id)}
-                  >
+                  <button onClick={() => decreaseQuantity(item.id)}>
                     -
                   </button>
 
                   <span>{item.quantity}</span>
 
-                  <button
-                    onClick={() => increaseQuantity(item.id)}
-                  >
+                  <button onClick={() => increaseQuantity(item.id)}>
                     +
                   </button>
 
@@ -103,10 +99,30 @@ function Cart() {
             <strong>₹{totalAmount}</strong>
           </div>
 
-          <button className="checkout-btn"
-                onClick={() => navigate("/checkout")}>
-                        Proceed to Checkout
-         </button>
+          <button
+            className="checkout-btn"
+            onClick={() => navigate("/checkout")}
+          >
+            Proceed to Checkout
+          </button>
+
+          <button
+            onClick={clearCart}
+            style={{
+              width: "100%",
+              padding: "12px",
+              marginTop: "12px",
+              backgroundColor: "#dc3545",
+              color: "white",
+              border: "none",
+              borderRadius: "6px",
+              cursor: "pointer",
+              fontSize: "15px",
+              fontWeight: "bold"
+            }}
+          >
+            Clear Cart
+          </button>
 
         </div>
 
@@ -115,6 +131,5 @@ function Cart() {
     </div>
   );
 }
-
 
 export default Cart;
