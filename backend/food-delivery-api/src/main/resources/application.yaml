@@ -4,7 +4,7 @@ spring:
     name: food-delivery-api
 
   datasource:
-    url: jdbc:mysql://127.0.0.1:3306/food_delivery_db
+    url: jdbc:mysql://[::1]:3306/food_delivery_db
     username: root
     password: Surendra@123
 
