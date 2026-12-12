@@ -139,5 +139,40 @@ public OrderDetailsResponse getOrderDetails(String email, Long orderId) {
 
     return new OrderDetailsResponse(order, items);
 }
+@Transactional
+public Order updateOrderStatus(Long orderId, String status) {
+
+    // 1. Validate status
+    if (status == null || status.isBlank()) {
+        throw new RuntimeException("Order status is required");
+    }
+
+    String newStatus = status.trim().toUpperCase();
+
+    // 2. Allow only valid statuses
+    List<String> allowedStatuses = List.of(
+            "PENDING",
+            "CONFIRMED",
+            "PREPARING",
+            "OUT_FOR_DELIVERY",
+            "DELIVERED",
+            "CANCELLED"
+    );
+
+    if (!allowedStatuses.contains(newStatus)) {
+        throw new RuntimeException("Invalid order status");
+    }
+
+    // 3. Find order
+    Order order = orderRepository.findById(orderId)
+            .orElseThrow(() ->
+                    new RuntimeException("Order not found"));
+
+    // 4. Update status
+    order.setStatus(newStatus);
+
+    // 5. Save updated order
+    return orderRepository.save(order);
+}
 
 }

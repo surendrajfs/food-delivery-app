@@ -28,46 +28,48 @@ public class SecurityConfig {
 	}
 
 	@Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http)
-            throws Exception {
+	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
-        http
-            .csrf(csrf -> csrf.disable())
+		http.csrf(csrf -> csrf.disable())
 
-            .cors(cors ->
-                cors.configurationSource(corsConfigurationSource()))
+				.cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
-            .sessionManagement(session ->
-                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
+				.authorizeHttpRequests(auth -> auth
 
-.authorizeHttpRequests(auth -> auth
-    .requestMatchers(
-        "/api/auth/**",
-        "/api/test",
-        "/api/restaurants/**"
-    ).permitAll()
-    .anyRequest().authenticated()
-)
+						.requestMatchers("/api/auth/**", "/api/test", "/api/restaurants/**").permitAll()
 
-            
+						// Only ADMIN can update order status
+						.requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/orders/*/status")
+						.hasRole("ADMIN")
 
-            .exceptionHandling(exception ->
-                exception.authenticationEntryPoint((request, response, authException) ->
-                    response.sendError(401, "Unauthorized: Please login first")
-                )
-            )
+						// All other protected APIs require login
+						.anyRequest().authenticated())
 
-            .formLogin(form -> form.disable())
-            .httpBasic(basic -> basic.disable())
+				.exceptionHandling(exception -> exception
+					    .authenticationEntryPoint((request, response, authException) -> {
+					        response.setStatus(401);
+					        response.setContentType("application/json");
+					        response.getWriter().write(
+					            "{\"error\":\"Unauthorized: Please login first\"}"
+					        );
+					    })
+					    .accessDeniedHandler((request, response, accessDeniedException) -> {
+					        response.setStatus(403);
+					        response.setContentType("application/json");
+					        response.getWriter().write(
+					            "{\"error\":\"Forbidden: Admin access required\"}"
+					        );
+					    })
+					)
 
-            .addFilterBefore(
-                jwtAuthenticationFilter,
-                UsernamePasswordAuthenticationFilter.class
-            );
+				.formLogin(form -> form.disable()).httpBasic(basic -> basic.disable())
 
-        return http.build();
-    }
+				.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+
+		return http.build();
+	}
 
 	@Bean
 	public PasswordEncoder passwordEncoder() {

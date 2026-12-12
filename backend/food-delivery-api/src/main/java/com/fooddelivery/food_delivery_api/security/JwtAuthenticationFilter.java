@@ -1,6 +1,9 @@
+
 package com.fooddelivery.food_delivery_api.security;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -17,59 +20,88 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import java.util.List;
-import java.util.Optional;
-
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-	private final JwtService jwtService;
-	private final UserRepository userRepository;
+    private final JwtService jwtService;
+    private final UserRepository userRepository;
 
-	public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
-		this.jwtService = jwtService;
-		this.userRepository = userRepository;
-	}
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            UserRepository userRepository) {
+        this.jwtService = jwtService;
+        this.userRepository = userRepository;
+    }
 
-	@Override
-	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
-			throws ServletException, IOException {
+    @Override
+    protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain)
+            throws ServletException, IOException {
 
-		String authHeader = request.getHeader("Authorization");
+        String authHeader = request.getHeader("Authorization");
 
-		if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-			filterChain.doFilter(request, response);
-			return;
-		}
+        System.out.println("REQUEST: " + request.getMethod()
+                + " " + request.getRequestURI());
 
-		String token = authHeader.substring(7);
+        System.out.println("AUTH HEADER PRESENT: "
+                + (authHeader != null));
 
-		try {
-			String email = jwtService.extractEmail(token);
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
 
-			if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+        String token = authHeader.substring(7);
 
-				Optional<User> optionalUser = userRepository.findByEmail(email);
+        try {
+            String email = jwtService.extractEmail(token);
 
-				if (optionalUser.isPresent() && jwtService.isTokenValid(token, email)) {
+            System.out.println("JWT EMAIL: " + email);
 
-					User user = optionalUser.get();
+            if (email != null
+                    && SecurityContextHolder.getContext().getAuthentication() == null) {
 
-					UserDetails userDetails = org.springframework.security.core.userdetails.User
-							.withUsername(user.getEmail()).password(user.getPassword())
-							.authorities(List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()))).build();
+                Optional<User> optionalUser = userRepository.findByEmail(email);
 
-					UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-							userDetails, null, userDetails.getAuthorities());
+                if (optionalUser.isPresent()
+                        && jwtService.isTokenValid(token, email)) {
 
-					SecurityContextHolder.getContext().setAuthentication(authentication);
-				}
-			}
+                    User user = optionalUser.get();
 
-		} catch (Exception exception) {
-			SecurityContextHolder.clearContext();
-		}
+                    UserDetails userDetails =
+                            org.springframework.security.core.userdetails.User
+                                    .withUsername(user.getEmail())
+                                    .password(user.getPassword())
+                                    .authorities(List.of(
+                                            new SimpleGrantedAuthority(
+                                                    "ROLE_" + user.getRole())))
+                                    .build();
 
-		filterChain.doFilter(request, response);
-	}
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(
+                                    userDetails,
+                                    null,
+                                    userDetails.getAuthorities());
+
+                    SecurityContextHolder.getContext()
+                            .setAuthentication(authentication);
+
+                    System.out.println("AUTHENTICATED USER: "
+                            + user.getEmail());
+
+                    System.out.println("USER ROLE: "
+                            + user.getRole());
+                }
+            }
+
+        } catch (Exception exception) {
+            System.out.println("JWT AUTHENTICATION ERROR:");
+            exception.printStackTrace();
+            SecurityContextHolder.clearContext();
+        }
+
+        filterChain.doFilter(request, response);
+    }
 }

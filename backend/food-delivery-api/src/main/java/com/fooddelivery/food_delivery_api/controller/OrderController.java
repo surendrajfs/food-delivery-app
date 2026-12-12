@@ -12,6 +12,8 @@ import com.fooddelivery.food_delivery_api.dto.OrderResponse;
 import com.fooddelivery.food_delivery_api.entity.Order;
 import com.fooddelivery.food_delivery_api.service.OrderService;
 import com.fooddelivery.food_delivery_api.dto.OrderDetailsResponse;
+import com.fooddelivery.food_delivery_api.dto.OrderStatusRequest;
+
 
 @RestController
 @RequestMapping("/api/orders")
@@ -60,5 +62,17 @@ public class OrderController {
 		public void setDeliveryAddress(String deliveryAddress) {
 			this.deliveryAddress = deliveryAddress;
 		}
+	}
+	@PutMapping("/{orderId}/status")
+	public ResponseEntity<OrderResponse> updateOrderStatus(
+	        @PathVariable Long orderId,
+	        @RequestBody OrderStatusRequest request) {
+
+	    Order updatedOrder = orderService.updateOrderStatus(
+	            orderId,
+	            request.getStatus()
+	    );
+
+	    return ResponseEntity.ok(new OrderResponse(updatedOrder));
 	}
 }
