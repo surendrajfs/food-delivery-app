@@ -18,6 +18,9 @@ import com.fooddelivery.food_delivery_api.repository.CartItemRepository;
 import com.fooddelivery.food_delivery_api.repository.OrderRepository;
 import com.fooddelivery.food_delivery_api.repository.UserRepository;
 
+
+import com.fooddelivery.food_delivery_api.dto.OrderDetailsResponse;
+
 @Service
 public class OrderService {
 
@@ -109,4 +112,32 @@ public class OrderService {
         // 10. Return order
         return order;
     }
+    @Transactional(readOnly = true)
+    public List<Order> getMyOrders(String email) {
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new RuntimeException("User not found"));
+
+        return orderRepository.findByUserOrderByOrderDateDesc(user);
+    }
+
+@Transactional(readOnly = true)
+public OrderDetailsResponse getOrderDetails(String email, Long orderId) {
+
+    User user = userRepository.findByEmail(email)
+            .orElseThrow(() -> new RuntimeException("User not found"));
+
+    Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new RuntimeException("Order not found"));
+
+    if (!order.getUser().getId().equals(user.getId())) {
+        throw new RuntimeException("You are not authorized to view this order");
+    }
+
+    List<OrderItem> items = orderItemRepository.findByOrder_Id(orderId);
+
+    return new OrderDetailsResponse(order, items);
+}
+
 }

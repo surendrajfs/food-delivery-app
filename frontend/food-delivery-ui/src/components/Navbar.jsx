@@ -42,6 +42,8 @@ function Navbar() {
 
         {isAuthenticated ? (
           <>
+            <Link to="/my-orders">My Orders</Link>
+
             <span className="user-name">
               👤 {user.name || user.email}
             </span>
