@@ -41,6 +41,7 @@ function Navbar() {
 
         {isAuthenticated ? (
           <>
+            <Link to="/profile">My Profile</Link>
             <Link to="/my-orders">My Orders</Link>
 
             {isAdmin && (

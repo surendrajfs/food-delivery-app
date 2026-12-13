@@ -4,7 +4,6 @@ import { createContext, useContext, useState } from "react";
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
-
   const [user, setUser] = useState(() => {
     const savedUser = localStorage.getItem("user");
 
@@ -21,6 +20,15 @@ export function AuthProvider({ children }) {
 
   // Login
   const login = (newToken, userData) => {
+    localStorage.setItem("token", newToken);
+    localStorage.setItem("user", JSON.stringify(userData));
+
+    setToken(newToken);
+    setUser(userData);
+  };
+
+  // Update user details and JWT token
+  const updateUser = (newToken, userData) => {
     localStorage.setItem("token", newToken);
     localStorage.setItem("user", JSON.stringify(userData));
 
@@ -46,6 +54,7 @@ export function AuthProvider({ children }) {
         token,
         isAuthenticated,
         login,
+        updateUser,
         logout,
       }}
     >
@@ -54,7 +63,6 @@ export function AuthProvider({ children }) {
   );
 }
 
-// Custom hook
 export function useAuth() {
   return useContext(AuthContext);
 }

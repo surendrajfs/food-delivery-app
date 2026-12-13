@@ -1,15 +1,19 @@
+
 package com.fooddelivery.food_delivery_api.service;
 
-import org.springframework.security.crypto.password.PasswordEncoder;
-import com.fooddelivery.food_delivery_api.dto.LoginRequest;
-import com.fooddelivery.food_delivery_api.dto.AuthResponse;
-import com.fooddelivery.food_delivery_api.security.JwtService;
 import java.util.Optional;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.fooddelivery.food_delivery_api.dto.AuthResponse;
+import com.fooddelivery.food_delivery_api.dto.LoginRequest;
 import com.fooddelivery.food_delivery_api.dto.RegisterRequest;
+import com.fooddelivery.food_delivery_api.dto.UpdateProfileRequest;
+import com.fooddelivery.food_delivery_api.dto.UserProfileResponse;
 import com.fooddelivery.food_delivery_api.entity.User;
 import com.fooddelivery.food_delivery_api.repository.UserRepository;
+import com.fooddelivery.food_delivery_api.security.JwtService;
 
 @Service
 public class UserService {
@@ -17,7 +21,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    
+
     public UserService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
@@ -28,65 +32,132 @@ public class UserService {
         this.jwtService = jwtService;
     }
 
-    
-
+    // REGISTER USER
     public String registerUser(RegisterRequest request) {
 
-        // Check whether email already exists
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new RuntimeException("Email already registered!");
         }
 
-        // Create new user
         User user = new User();
 
         user.setName(request.getName());
         user.setEmail(request.getEmail());
-
-        // Encrypt password
         user.setPassword(
-            passwordEncoder.encode(request.getPassword())
-        );
-
+                passwordEncoder.encode(request.getPassword()));
         user.setPhone(request.getPhone());
         user.setRole("CUSTOMER");
 
-        // Save user in MySQL
         userRepository.save(user);
 
         return "Registration successful!";
     }
 
-public AuthResponse loginUser(LoginRequest request) {
+    // LOGIN USER
+    public AuthResponse loginUser(LoginRequest request) {
 
-    Optional<User> optionalUser =
-            userRepository.findByEmail(request.getEmail());
+        Optional<User> optionalUser =
+                userRepository.findByEmail(request.getEmail());
 
-    if (optionalUser.isEmpty()) {
-        throw new RuntimeException("Invalid email or password!");
+        if (optionalUser.isEmpty()) {
+            throw new RuntimeException("Invalid email or password!");
+        }
+
+        User user = optionalUser.get();
+
+        if (!passwordEncoder.matches(
+                request.getPassword(),
+                user.getPassword())) {
+
+            throw new RuntimeException("Invalid email or password!");
+        }
+
+        String token = jwtService.generateToken(user.getEmail());
+
+        AuthResponse response = new AuthResponse();
+
+        response.setToken(token);
+        response.setMessage("Login successful!");
+        response.setUserId(user.getId());
+        response.setName(user.getName());
+        response.setEmail(user.getEmail());
+        response.setRole(user.getRole());
+
+        return response;
     }
 
-    User user = optionalUser.get();
+    // GET LOGGED-IN USER PROFILE
+    public UserProfileResponse getMyProfile(String email) {
 
-    if (!passwordEncoder.matches(
-            request.getPassword(),
-            user.getPassword())) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new RuntimeException("User not found"));
 
-        throw new RuntimeException("Invalid email or password!");
+        return convertToProfileResponse(user);
     }
 
-    String token = jwtService.generateToken(user.getEmail());
+    // UPDATE LOGGED-IN USER PROFILE
+    public AuthResponse updateMyProfile(
+            String currentEmail,
+            UpdateProfileRequest request) {
 
-    AuthResponse response = new AuthResponse();
+        User user = userRepository.findByEmail(currentEmail)
+                .orElseThrow(() ->
+                        new RuntimeException("User not found"));
 
-    response.setToken(token);
-    response.setMessage("Login successful!");
-    response.setUserId(user.getId());
-    response.setName(user.getName());
-    response.setEmail(user.getEmail());
-    response.setRole(user.getRole());
+        if (request.getName() == null
+                || request.getName().isBlank()) {
 
-    return response;
-}
+            throw new RuntimeException("Name cannot be empty");
+        }
 
+        if (request.getEmail() == null
+                || request.getEmail().isBlank()) {
+
+            throw new RuntimeException("Email cannot be empty");
+        }
+
+        String newEmail = request.getEmail().trim();
+
+        Optional<User> existingUser =
+                userRepository.findByEmail(newEmail);
+
+        if (existingUser.isPresent()
+                && !existingUser.get().getId().equals(user.getId())) {
+
+            throw new RuntimeException("Email already registered!");
+        }
+
+        user.setName(request.getName().trim());
+        user.setEmail(newEmail);
+        user.setPhone(request.getPhone());
+
+        User updatedUser = userRepository.save(user);
+
+        // Generate a new JWT token
+        String newToken =
+                jwtService.generateToken(updatedUser.getEmail());
+
+        AuthResponse response = new AuthResponse();
+
+        response.setToken(newToken);
+        response.setMessage("Profile updated successfully!");
+        response.setUserId(updatedUser.getId());
+        response.setName(updatedUser.getName());
+        response.setEmail(updatedUser.getEmail());
+        response.setRole(updatedUser.getRole());
+
+        return response;
+    }
+
+    // CONVERT USER TO PROFILE RESPONSE
+    private UserProfileResponse convertToProfileResponse(User user) {
+
+        return new UserProfileResponse(
+                user.getId(),
+                user.getName(),
+                user.getEmail(),
+                user.getPhone(),
+                user.getRole());
+    }
 }
