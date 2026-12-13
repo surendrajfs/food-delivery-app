@@ -3,8 +3,10 @@ package com.fooddelivery.food_delivery_api.config;
 
 import java.util.List;
 
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -16,95 +18,123 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.fooddelivery.food_delivery_api.security.JwtAuthenticationFilter;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
 
 @Configuration
 public class SecurityConfig {
 
-	private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-	public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
-		this.jwtAuthenticationFilter = jwtAuthenticationFilter;
-	}
+    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
+        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+    }
 
-	@Bean
-	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
-		http.csrf(csrf -> csrf.disable())
+        http.csrf(csrf -> csrf.disable())
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .sessionManagement(session ->
+                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+            )
+            .authorizeHttpRequests(auth -> auth
 
-				.cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                // Public APIs
+                .requestMatchers("/api/auth/**", "/api/test").permitAll()
 
-				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // Anyone can view restaurants and food items
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/restaurants",
+                    "/api/restaurants/**",
+                    "/api/food-items/restaurant/**"
+                ).permitAll()
 
-				.authorizeHttpRequests(auth -> auth
+                // Admin restaurant management
+                .requestMatchers(HttpMethod.POST, "/api/restaurants/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/restaurants/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/restaurants/**").hasRole("ADMIN")
 
-						.requestMatchers("/api/auth/**", "/api/test", "/api/restaurants/**").permitAll()
+                // Admin food item management
+                .requestMatchers(HttpMethod.POST, "/api/food-items/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/food-items/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/food-items/**").hasRole("ADMIN")
 
-						// Only ADMIN can update order status
-						.requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/orders/*/status")
-						.hasRole("ADMIN")
-						
-						.requestMatchers("/api/admin/**").hasRole("ADMIN")
+                // Admin dashboard
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
-						// All other protected APIs require login
-						.anyRequest().authenticated())
+                // Admin order status management
+                .requestMatchers(
+                    HttpMethod.PUT,
+                    "/api/orders/*/status"
+                ).hasRole("ADMIN")
 
-				.exceptionHandling(exception -> exception
-					    .authenticationEntryPoint((request, response, authException) -> {
-					        response.setStatus(401);
-					        response.setContentType("application/json");
-					        response.getWriter().write(
-					            "{\"error\":\"Unauthorized: Please login first\"}"
-					        );
-					    })
-					    .accessDeniedHandler((request, response, accessDeniedException) -> {
-					        response.setStatus(403);
-					        response.setContentType("application/json");
-					        response.getWriter().write(
-					            "{\"error\":\"Forbidden: Admin access required\"}"
-					        );
-					    })
-					)
+                // All remaining APIs require authentication
+                .anyRequest().authenticated()
+            )
+            .exceptionHandling(exception -> exception
+                .authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(401);
+                    response.setContentType("application/json");
+                    response.getWriter().write(
+                        "{\"error\":\"Unauthorized: Please login first\"}"
+                    );
+                })
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(403);
+                    response.setContentType("application/json");
+                    response.getWriter().write(
+                        "{\"error\":\"Forbidden: Admin access required\"}"
+                    );
+                })
+            )
+            .formLogin(form -> form.disable())
+            .httpBasic(basic -> basic.disable())
+            .addFilterBefore(
+                jwtAuthenticationFilter,
+                UsernamePasswordAuthenticationFilter.class
+            );
 
-				.formLogin(form -> form.disable()).httpBasic(basic -> basic.disable())
+        return http.build();
+    }
 
-				.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
 
-		return http.build();
-	}
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
 
-	@Bean
-	public PasswordEncoder passwordEncoder() {
-		return new BCryptPasswordEncoder();
-	}
+        CorsConfiguration configuration = new CorsConfiguration();
 
-	@Bean
-	public CorsConfigurationSource corsConfigurationSource() {
+        configuration.setAllowedOrigins(
+            List.of("http://localhost:5173")
+        );
 
-		CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedMethods(
+            List.of("GET", "POST", "PUT", "DELETE", "OPTIONS")
+        );
 
-		configuration.setAllowedOrigins(List.of("http://localhost:5173"));
+        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowCredentials(true);
 
-		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        UrlBasedCorsConfigurationSource source =
+            new UrlBasedCorsConfigurationSource();
 
-		configuration.setAllowedHeaders(List.of("*"));
+        source.registerCorsConfiguration("/**", configuration);
 
-		configuration.setAllowCredentials(true);
+        return source;
+    }
 
-		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+    @Bean
+    public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(
+            JwtAuthenticationFilter filter) {
 
-		source.registerCorsConfiguration("/**", configuration);
+        FilterRegistrationBean<JwtAuthenticationFilter> registration =
+            new FilterRegistrationBean<>(filter);
 
-		return source;
-	}
+        registration.setEnabled(false);
 
-	@Bean
-	public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(JwtAuthenticationFilter filter) {
-
-		FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);
-
-		registration.setEnabled(false);
-
-		return registration;
-	}
+        return registration;
+    }
 }

@@ -103,6 +103,8 @@ function AdminDashboard() {
         <div className="quick-link-list">
           <Link to="/restaurants">View Restaurants</Link>
           <Link to="/my-orders">My Orders</Link>
+          <Link to="/admin/restaurants">Manage Restaurants</Link>
+          <Link to="/admin/food-items">Manage Food Items</Link>
         </div>
       </div>
     </div>
