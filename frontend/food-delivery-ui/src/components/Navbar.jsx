@@ -5,7 +5,6 @@ import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 
 function Navbar() {
-
   const { cartItems } = useCart();
   const { user, isAuthenticated, logout } = useAuth();
 
@@ -16,6 +15,8 @@ function Navbar() {
     0
   );
 
+  const isAdmin = user?.role?.toUpperCase() === "ADMIN";
+
   const handleLogout = () => {
     logout();
     navigate("/login");
@@ -23,7 +24,6 @@ function Navbar() {
 
   return (
     <nav className="navbar">
-
       <div className="logo">
         <Link to="/">
           Foodie<span>Express</span>
@@ -31,7 +31,6 @@ function Navbar() {
       </div>
 
       <div className="nav-links">
-
         <Link to="/">Home</Link>
 
         <Link to="/restaurants">Restaurants</Link>
@@ -43,6 +42,12 @@ function Navbar() {
         {isAuthenticated ? (
           <>
             <Link to="/my-orders">My Orders</Link>
+
+            {isAdmin && (
+              <Link to="/admin/dashboard">
+                Admin Dashboard
+              </Link>
+            )}
 
             <span className="user-name">
               👤 {user.name || user.email}
@@ -64,7 +69,6 @@ function Navbar() {
             </Link>
           </>
         )}
-
       </div>
     </nav>
   );

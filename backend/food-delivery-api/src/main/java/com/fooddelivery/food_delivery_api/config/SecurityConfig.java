@@ -43,6 +43,8 @@ public class SecurityConfig {
 						// Only ADMIN can update order status
 						.requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/orders/*/status")
 						.hasRole("ADMIN")
+						
+						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 
 						// All other protected APIs require login
 						.anyRequest().authenticated())
