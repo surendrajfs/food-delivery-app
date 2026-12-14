@@ -35,21 +35,32 @@ function Navbar() {
 
         <Link to="/restaurants">Restaurants</Link>
 
-        <Link to="/cart" className="nav-link">
-          🛒 Cart ({cartCount})
-        </Link>
+        {isAuthenticated && !isAdmin && (
+          <>
+            <Link to="/cart" className="nav-link">
+              🛒 Cart ({cartCount})
+            </Link>
+
+            <Link to="/profile">My Profile</Link>
+
+            <Link to="/my-orders">My Orders</Link>
+          </>
+        )}
+
+        {isAuthenticated && isAdmin && (
+          <>
+            <Link to="/admin/dashboard">
+              Admin Dashboard
+            </Link>
+
+            <Link to="/admin/orders">
+              Admin Orders
+            </Link>
+          </>
+        )}
 
         {isAuthenticated ? (
           <>
-            <Link to="/profile">My Profile</Link>
-            <Link to="/my-orders">My Orders</Link>
-
-            {isAdmin && (
-              <Link to="/admin/dashboard">
-                Admin Dashboard
-              </Link>
-            )}
-
             <span className="user-name">
               👤 {user.name || user.email}
             </span>

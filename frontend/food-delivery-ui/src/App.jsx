@@ -18,6 +18,7 @@ import AdminRoute from "./components/AdminRoute";
 import AdminRestaurants from "./pages/AdminRestaurants";
 import AdminFoodItems from "./pages/AdminFoodItems";
 import MyProfile from "./pages/MyProfile";
+import AdminOrders from "./pages/AdminOrders";
 
 function App() {
   return (
@@ -38,6 +39,7 @@ function App() {
         <Route path="/admin/restaurants" element={<AdminRoute><AdminRestaurants /></AdminRoute>}/>
         <Route path="/admin/food-items" element={<AdminRoute><AdminFoodItems /></AdminRoute>}/>
         <Route path="/profile" element={<ProtectedRoute><MyProfile /></ProtectedRoute>}/>
+        <Route path="/admin/orders"element={<AdminRoute><AdminOrders /></AdminRoute>}/>
       </Routes>
     </BrowserRouter>
   );
