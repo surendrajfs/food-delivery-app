@@ -1,8 +1,6 @@
-
 import { useLocation, Link } from "react-router-dom";
 
 function OrderSuccess() {
-
   const location = useLocation();
   const order = location.state?.order;
 
@@ -19,9 +17,7 @@ function OrderSuccess() {
 
   return (
     <div className="order-success-page">
-
       <div className="success-card">
-
         <div className="success-icon">✓</div>
 
         <h1>Order Placed Successfully!</h1>
@@ -29,11 +25,10 @@ function OrderSuccess() {
         <p>Thank you for ordering with FoodieExpress.</p>
 
         <div className="order-details">
-
           <h3>Order Details</h3>
 
           <p>
-            <strong>Order ID:</strong> {order.orderId}
+            <strong>Order ID:</strong> #{order.orderId}
           </p>
 
           <p>
@@ -52,9 +47,13 @@ function OrderSuccess() {
             <strong>Delivery Address:</strong> {order.address}
           </p>
 
+          <p>
+            <strong>Order Date:</strong> {order.orderDate}
+          </p>
+
           <h3>Ordered Items</h3>
 
-          {order.items.map((item) => (
+          {order.items?.map((item) => (
             <p key={item.id}>
               {item.name} × {item.quantity} — ₹
               {item.price * item.quantity}
@@ -62,15 +61,16 @@ function OrderSuccess() {
           ))}
 
           <h3>Total: ₹{order.totalAmount}</h3>
-
         </div>
+
+        <Link to="/my-orders" className="shop-btn">
+          View My Orders
+        </Link>
 
         <Link to="/restaurants" className="shop-btn">
           Continue Shopping
         </Link>
-
       </div>
-
     </div>
   );
 }

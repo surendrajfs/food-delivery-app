@@ -11,23 +11,21 @@ import api from "../services/api";
 
 const CartContext = createContext();
 
-export function CartProvider({ children }) {
+// Convert backend CartItem into frontend food format
+const mapCartItem = (cartItem) => ({
+  ...cartItem.foodItem,
+  id: cartItem.foodItem.id,
+  cartItemId: cartItem.id,
+  quantity: cartItem.quantity
+});
 
+export function CartProvider({ children }) {
   const [cartItems, setCartItems] = useState([]);
   const [isCartLoading, setIsCartLoading] = useState(false);
   const [cartError, setCartError] = useState("");
 
-  // Convert backend CartItem response into frontend food format
-  const mapCartItem = (cartItem) => ({
-    ...cartItem.foodItem,
-    id: cartItem.foodItem.id,
-    cartItemId: cartItem.id,
-    quantity: cartItem.quantity
-  });
-
-  // Fetch cart from Spring Boot
+  // Fetch latest cart from backend
   const refreshCart = useCallback(async () => {
-
     const token = localStorage.getItem("token");
 
     if (!token) {
@@ -52,17 +50,15 @@ export function CartProvider({ children }) {
     } finally {
       setIsCartLoading(false);
     }
-
   }, []);
 
-  // Load cart when component starts
+  // Load cart when application starts
   useEffect(() => {
     refreshCart();
   }, [refreshCart]);
 
   // Add food to cart
   const addToCart = async (food) => {
-
     try {
       setCartError("");
 
@@ -79,7 +75,6 @@ export function CartProvider({ children }) {
 
   // Increase quantity
   const increaseQuantity = async (id) => {
-
     try {
       setCartError("");
 
@@ -96,7 +91,6 @@ export function CartProvider({ children }) {
 
   // Decrease quantity
   const decreaseQuantity = async (id) => {
-
     try {
       setCartError("");
 
@@ -111,9 +105,8 @@ export function CartProvider({ children }) {
     }
   };
 
-  // Remove food
+  // Remove food from cart
   const removeFromCart = async (id) => {
-
     try {
       setCartError("");
 
@@ -128,9 +121,8 @@ export function CartProvider({ children }) {
     }
   };
 
-  // Clear entire cart
+  // Clear cart through backend
   const clearCart = async () => {
-
     try {
       setCartError("");
 
@@ -143,6 +135,12 @@ export function CartProvider({ children }) {
       setCartError("Unable to clear cart.");
       throw error;
     }
+  };
+
+  // Clear only frontend state after successful order placement
+  const clearLocalCart = () => {
+    setCartItems([]);
+    setCartError("");
   };
 
   // Calculate total price
@@ -160,6 +158,7 @@ export function CartProvider({ children }) {
         decreaseQuantity,
         removeFromCart,
         clearCart,
+        clearLocalCart,
         totalAmount,
         isCartLoading,
         cartError,
