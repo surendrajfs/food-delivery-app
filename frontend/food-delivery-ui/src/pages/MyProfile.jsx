@@ -1,13 +1,11 @@
 
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import "./MyProfile.css";
 
 function MyProfile() {
   const { updateUser } = useAuth();
-  const navigate = useNavigate();
 
   const [profile, setProfile] = useState({
     name: "",
@@ -21,62 +19,90 @@ function MyProfile() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetchProfile();
-  }, []);
-
   const fetchProfile = async () => {
     try {
       const response = await api.get("/users/me");
       setProfile(response.data);
+      setError("");
     } catch (err) {
+      const data = err.response?.data;
       setError(
-        err.response?.data?.message || "Failed to load profile."
+        typeof data === "string"
+          ? data
+          : data?.message || "Failed to load profile."
       );
     } finally {
       setLoading(false);
     }
   };
 
+  useEffect(() => {
+    fetchProfile();
+  }, []);
+
   const handleChange = (e) => {
-    setProfile({
-      ...profile,
-      [e.target.name]: e.target.value,
-    });
+    setProfile({ ...profile, [e.target.name]: e.target.value });
+    setMessage("");
+    setError("");
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    setSaving(true);
     setMessage("");
     setError("");
 
+    const name = profile.name.trim();
+    const email = profile.email.trim().toLowerCase();
+    const phone = (profile.phone || "").trim();
+
+    if (name.length < 2) {
+      setError("Name must contain at least 2 characters.");
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+
+    if (phone && !/^[6-9]\d{9}$/.test(phone)) {
+      setError("Enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+
+    setSaving(true);
+
     try {
       const response = await api.put("/users/me", {
-        name: profile.name,
-        email: profile.email,
-        phone: profile.phone,
+        name,
+        email,
+        phone,
       });
 
       const data = response.data;
 
-      // Save refreshed JWT and updated user details
       updateUser(data.token, {
-        id: data.userId,
+        userId: data.userId,
         name: data.name,
         email: data.email,
         role: data.role,
       });
 
+      setProfile((previous) => ({
+        ...previous,
+        name: data.name,
+        email: data.email,
+        phone,
+        role: data.role,
+      }));
+
       setMessage("Profile updated successfully!");
-
-      // Use the refreshed token for subsequent requests
-      await fetchProfile();
-
     } catch (err) {
+      const data = err.response?.data;
       setError(
-        err.response?.data?.message || "Failed to update profile."
+        typeof data === "string"
+          ? data
+          : data?.message || "Failed to update profile."
       );
     } finally {
       setSaving(false);
@@ -87,10 +113,20 @@ function MyProfile() {
     return <p className="profile-loading">Loading profile...</p>;
   }
 
+  if (error && !profile.email) {
+    return (
+      <div className="profile-container">
+        <p className="error-message">{error}</p>
+        <button onClick={fetchProfile}>Try Again</button>
+      </div>
+    );
+  }
+
   return (
     <div className="profile-container">
       <div className="profile-card">
         <h2>My Profile</h2>
+
         <p className="profile-subtitle">
           View and update your personal information.
         </p>
@@ -105,6 +141,8 @@ function MyProfile() {
             name="name"
             value={profile.name}
             onChange={handleChange}
+            minLength={2}
+            maxLength={100}
             required
           />
 
@@ -119,18 +157,15 @@ function MyProfile() {
 
           <label>Phone</label>
           <input
-            type="text"
+            type="tel"
             name="phone"
             value={profile.phone || ""}
             onChange={handleChange}
+            maxLength={10}
           />
 
           <label>Role</label>
-          <input
-            type="text"
-            value={profile.role}
-            readOnly
-          />
+          <input type="text" value={profile.role} readOnly />
 
           <button type="submit" disabled={saving}>
             {saving ? "Saving..." : "Update Profile"}

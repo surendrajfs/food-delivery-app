@@ -12,11 +12,13 @@ import com.fooddelivery.food_delivery_api.entity.FoodItem;
 
 public interface CartItemRepository extends JpaRepository<CartItem, Long> {
 
-	List<CartItem> findByUser(User user);
+    List<CartItem> findByUser(User user);
 
-	Optional<CartItem> findByUserAndFoodItem(User user, FoodItem foodItem);
+    Optional<CartItem> findByUserAndFoodItem(User user, FoodItem foodItem);
 
-	void deleteByUser(User user);
+    void deleteByUser(User user);
 
-	void deleteByUserAndFoodItem(User user, FoodItem foodItem);
+    void deleteByUserAndFoodItem(User user, FoodItem foodItem);
+
+    boolean existsByFoodItem_Id(Long foodItemId);
 }

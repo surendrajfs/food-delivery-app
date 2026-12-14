@@ -1,28 +1,41 @@
 
 import { useState } from "react";
-
-import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate, useLocation, Link } from "react-router-dom";
-
+import api from "../services/api";
 import "./Auth.css";
 
 function Login() {
   const location = useLocation();
-
   const navigate = useNavigate();
   const { login } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    setMessage("");
+
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setMessage("Please enter a valid email address.");
+      return;
+    }
+
+    if (!password) {
+      setMessage("Please enter your password.");
+      return;
+    }
+
+    setLoading(true);
 
     try {
       const response = await api.post("/auth/login", {
-        email,
+        email: cleanEmail,
         password,
       });
 
@@ -33,25 +46,26 @@ function Login() {
         role: response.data.role,
       };
 
-      // Update global authentication state
       login(response.data.token, userData);
 
-      setMessage("Login successful!");
-
       navigate(location.state?.from?.pathname || "/", {
-  replace: true,
-});
+        replace: true,
+      });
     } catch (error) {
+      const data = error.response?.data;
       setMessage(
-        error.response?.data || "Login failed. Please try again."
+        typeof data === "string"
+          ? data
+          : data?.message || "Login failed. Please check your credentials."
       );
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <div className="auth-container">
       <div className="auth-card">
-
         <h1>Welcome Back!</h1>
 
         <p className="auth-subtitle">
@@ -59,14 +73,15 @@ function Login() {
         </p>
 
         <form className="auth-form" onSubmit={handleLogin}>
-
           <div>
             <label>Email</label>
-
             <input
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setMessage("");
+              }}
               placeholder="Enter your email"
               required
             />
@@ -74,30 +89,28 @@ function Login() {
 
           <div>
             <label>Password</label>
-
             <input
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setMessage("");
+              }}
               placeholder="Enter your password"
               required
             />
           </div>
 
-          <button className="auth-button" type="submit">
-            Login
+          <button className="auth-button" type="submit" disabled={loading}>
+            {loading ? "Logging in..." : "Login"}
           </button>
-
         </form>
 
-        {message && (
-          <p className="auth-message">{message}</p>
-        )}
+        {message && <p className="auth-message">{message}</p>}
 
         <p className="auth-footer">
           Don't have an account? <Link to="/register">Register</Link>
         </p>
-
       </div>
     </div>
   );
