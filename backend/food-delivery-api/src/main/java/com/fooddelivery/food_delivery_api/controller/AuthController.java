@@ -9,6 +9,8 @@ import com.fooddelivery.food_delivery_api.dto.RegisterRequest;
 import com.fooddelivery.food_delivery_api.dto.LoginRequest;
 import com.fooddelivery.food_delivery_api.service.UserService;
 
+import jakarta.validation.Valid;
+
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -22,7 +24,7 @@ public class AuthController {
     // CUSTOMER REGISTRATION
     @PostMapping("/register")
     public ResponseEntity<String> register(
-            @RequestBody RegisterRequest request) {
+            @Valid @RequestBody RegisterRequest request) {
 
         try {
             String message = userService.registerUser(request);
@@ -48,7 +50,7 @@ public class AuthController {
     // CUSTOMER LOGIN
     @PostMapping("/login")
     public ResponseEntity<?> login(
-            @RequestBody LoginRequest request) {
+            @Valid @RequestBody LoginRequest request) {
 
         try {
             return ResponseEntity.ok(
@@ -59,7 +61,7 @@ public class AuthController {
 
             return ResponseEntity
                     .status(HttpStatus.UNAUTHORIZED)
-                    .body(exception.getMessage());
+                    .body("Invalid email or password!");
         }
     }
 }

@@ -11,6 +11,8 @@ import com.fooddelivery.food_delivery_api.dto.AuthResponse;
 import com.fooddelivery.food_delivery_api.dto.UpdateProfileRequest;
 import com.fooddelivery.food_delivery_api.service.UserService;
 
+import jakarta.validation.Valid;
+
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
@@ -40,7 +42,7 @@ public class UserController {
     @PutMapping("/me")
     public ResponseEntity<?> updateMyProfile(
             @AuthenticationPrincipal UserDetails userDetails,
-            @RequestBody UpdateProfileRequest request) {
+            @Valid @RequestBody UpdateProfileRequest request) {
 
         try {
             AuthResponse response =

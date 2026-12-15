@@ -6,9 +6,9 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -33,6 +33,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.userRepository = userRepository;
     }
 
+    // Skip JWT processing for public endpoints
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+
+        String path = request.getServletPath();
+
+        return path.startsWith("/api/auth/")
+                || path.equals("/api/test");
+    }
+
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
@@ -48,6 +58,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         System.out.println("AUTH HEADER PRESENT: "
                 + (authHeader != null));
 
+        // Continue when no Bearer token is provided
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
@@ -63,7 +74,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (email != null
                     && SecurityContextHolder.getContext().getAuthentication() == null) {
 
-                Optional<User> optionalUser = userRepository.findByEmail(email);
+                Optional<User> optionalUser =
+                        userRepository.findByEmail(email);
 
                 if (optionalUser.isPresent()
                         && jwtService.isTokenValid(token, email)) {

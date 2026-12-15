@@ -3,6 +3,8 @@ package com.fooddelivery.food_delivery_api.config;
 
 import java.util.List;
 
+import jakarta.servlet.DispatcherType;
+
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -29,19 +31,28 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http)
+            throws Exception {
 
         http.csrf(csrf -> csrf.disable())
-            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+
+            .cors(cors ->
+                cors.configurationSource(corsConfigurationSource())
+            )
+
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
+
             .authorizeHttpRequests(auth -> auth
+
+                // Allow internal Spring Boot error dispatches
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 
                 // Public APIs
                 .requestMatchers("/api/auth/**", "/api/test").permitAll()
 
-                // Anyone can view restaurants and food items
+                // Public restaurant and food item viewing
                 .requestMatchers(
                     HttpMethod.GET,
                     "/api/restaurants",
@@ -50,16 +61,32 @@ public class SecurityConfig {
                 ).permitAll()
 
                 // Admin restaurant management
-                .requestMatchers(HttpMethod.POST, "/api/restaurants/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/restaurants/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/restaurants/**").hasRole("ADMIN")
+                .requestMatchers(
+                    HttpMethod.POST, "/api/restaurants/**"
+                ).hasRole("ADMIN")
+
+                .requestMatchers(
+                    HttpMethod.PUT, "/api/restaurants/**"
+                ).hasRole("ADMIN")
+
+                .requestMatchers(
+                    HttpMethod.DELETE, "/api/restaurants/**"
+                ).hasRole("ADMIN")
 
                 // Admin food item management
-                .requestMatchers(HttpMethod.POST, "/api/food-items/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/food-items/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/food-items/**").hasRole("ADMIN")
+                .requestMatchers(
+                    HttpMethod.POST, "/api/food-items/**"
+                ).hasRole("ADMIN")
 
-                // Admin dashboard
+                .requestMatchers(
+                    HttpMethod.PUT, "/api/food-items/**"
+                ).hasRole("ADMIN")
+
+                .requestMatchers(
+                    HttpMethod.DELETE, "/api/food-items/**"
+                ).hasRole("ADMIN")
+
+                // Admin dashboard and order management
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                 // Admin order status management
@@ -71,24 +98,31 @@ public class SecurityConfig {
                 // All remaining APIs require authentication
                 .anyRequest().authenticated()
             )
+
             .exceptionHandling(exception -> exception
+
                 .authenticationEntryPoint((request, response, authException) -> {
                     response.setStatus(401);
                     response.setContentType("application/json");
+
                     response.getWriter().write(
                         "{\"error\":\"Unauthorized: Please login first\"}"
                     );
                 })
+
                 .accessDeniedHandler((request, response, accessDeniedException) -> {
                     response.setStatus(403);
                     response.setContentType("application/json");
+
                     response.getWriter().write(
                         "{\"error\":\"Forbidden: Admin access required\"}"
                     );
                 })
             )
+
             .formLogin(form -> form.disable())
             .httpBasic(basic -> basic.disable())
+
             .addFilterBefore(
                 jwtAuthenticationFilter,
                 UsernamePasswordAuthenticationFilter.class
@@ -115,7 +149,10 @@ public class SecurityConfig {
             List.of("GET", "POST", "PUT", "DELETE", "OPTIONS")
         );
 
-        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowedHeaders(
+            List.of("*")
+        );
+
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source =
