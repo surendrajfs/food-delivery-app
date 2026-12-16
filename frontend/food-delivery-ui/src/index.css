@@ -903,3 +903,365 @@ body h1 {
 .logout-btn:hover {
   background: #e85f00;
 }
+
+/* =========================================
+   FOODIEEXPRESS – FRESH FEAST DESIGN SYSTEM
+   Day 25
+========================================= */
+
+:root {
+  --color-primary: #173F35;
+  --color-primary-dark: #103128;
+  --color-primary-light: #E8F0EC;
+
+  --color-accent: #F5A64A;
+  --color-accent-dark: #E28B2D;
+  --color-accent-soft: #FFF0DB;
+
+  --color-background: #FFF8EE;
+  --color-surface: #FFFFFF;
+
+  --color-text: #292F36;
+  --color-muted: #737B80;
+
+  --color-success: #248A57;
+  --color-error: #D9534F;
+
+  --border-color: #E8E3DA;
+
+  --shadow-soft: 0 5px 22px rgba(23, 63, 53, 0.07);
+  --shadow-card: 0 8px 28px rgba(23, 63, 53, 0.10);
+
+  --radius-card: 18px;
+  --radius-button: 10px;
+}
+
+/* Global */
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Poppins', sans-serif;
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+body h1,
+body h2,
+body h3 {
+  color: var(--color-primary);
+}
+
+a {
+  transition: color 0.25s ease;
+}
+
+/* Navbar */
+
+.navbar {
+  background: var(--color-primary);
+  box-shadow: 0 3px 18px rgba(23, 63, 53, 0.15);
+}
+
+.logo a {
+  color: #FFFFFF;
+}
+
+.logo span {
+  color: var(--color-accent);
+}
+
+.nav-links a {
+  color: #FFFFFF;
+}
+
+.nav-links a:hover {
+  color: var(--color-accent);
+}
+
+.nav-links .register-btn {
+  background: var(--color-accent);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.nav-links .register-btn:hover {
+  background: var(--color-accent-dark);
+  color: var(--color-primary);
+}
+
+.user-name {
+  color: var(--color-accent);
+}
+
+.logout-btn {
+  background: var(--color-accent);
+  color: var(--color-primary);
+  border-radius: var(--radius-button);
+}
+
+.logout-btn:hover {
+  background: var(--color-accent-dark);
+}
+
+/* Home page */
+
+.hero-tag {
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.hero h1 span {
+  color: var(--color-accent-dark);
+}
+
+.hero p {
+  color: var(--color-muted);
+}
+
+.explore-btn {
+  background: var(--color-primary);
+  color: #FFFFFF;
+  border-radius: 30px;
+}
+
+.explore-btn:hover {
+  background: var(--color-primary-dark);
+}
+
+.feature-card {
+  background: var(--color-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+}
+
+.feature-card h3 {
+  color: var(--color-primary);
+}
+
+.feature-card p {
+  color: var(--color-muted);
+}
+
+/* Restaurant listing */
+
+.restaurant-header p {
+  color: var(--color-muted);
+}
+
+.search-container input {
+  background: var(--color-surface);
+  border: 1px solid var(--border-color);
+  color: var(--color-text);
+}
+
+.search-container input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(23, 63, 53, 0.10);
+}
+
+.category-btn {
+  background: var(--color-surface);
+  border-color: var(--border-color);
+  color: var(--color-primary);
+}
+
+.category-btn:hover,
+.category-btn.active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.restaurant-card,
+.food-card {
+  background: var(--color-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+}
+
+.restaurant-card:hover,
+.food-card:hover {
+  box-shadow: var(--shadow-card);
+}
+
+.restaurant-info h3,
+.food-info h3 {
+  color: var(--color-primary);
+}
+
+.cuisine,
+.price,
+.restaurant-details,
+.details-meta {
+  color: var(--color-muted);
+}
+
+.rating {
+  background: var(--color-success);
+}
+
+/* Restaurant details */
+
+.details-header {
+  background: var(--color-surface);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-soft);
+  border-radius: var(--radius-card);
+}
+
+.details-header p,
+.menu-heading p,
+.food-info p {
+  color: var(--color-muted);
+}
+
+.food-bottom strong {
+  color: var(--color-primary);
+}
+
+.add-cart-btn {
+  background: var(--color-primary);
+  color: #FFFFFF;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-button);
+}
+
+.add-cart-btn:hover {
+  background: var(--color-primary-dark);
+  color: #FFFFFF;
+}
+
+/* Cart */
+
+.cart-item,
+.cart-summary {
+  background: var(--color-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+}
+
+.quantity-controls button {
+  background: var(--color-primary);
+  border-radius: 7px;
+}
+
+.quantity-controls button:hover {
+  background: var(--color-primary-dark);
+}
+
+.remove-btn {
+  color: var(--color-error);
+}
+
+.cart-summary h2 {
+  color: var(--color-primary);
+}
+
+.checkout-btn,
+.shop-btn {
+  background: var(--color-primary);
+  color: #FFFFFF;
+  border-radius: var(--radius-button);
+  transition: 0.25s ease;
+}
+
+.checkout-btn:hover,
+.shop-btn:hover {
+  background: var(--color-primary-dark);
+}
+
+/* Checkout */
+
+.checkout-form,
+.checkout-summary {
+  background: var(--color-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+}
+
+.checkout-form h2,
+.checkout-summary h2 {
+  color: var(--color-primary);
+}
+
+.checkout-form textarea,
+.checkout-form input[type="tel"] {
+  border: 1px solid var(--border-color);
+  background: #FFFFFF;
+  color: var(--color-text);
+}
+
+.checkout-form textarea:focus,
+.checkout-form input[type="tel"]:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(23, 63, 53, 0.10);
+}
+
+.place-order-btn {
+  background: var(--color-primary);
+  color: #FFFFFF;
+  border-radius: var(--radius-button);
+}
+
+.place-order-btn:hover {
+  background: var(--color-primary-dark);
+}
+
+/* Order success */
+
+.success-card {
+  background: var(--color-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.success-icon {
+  background: #E5F4EA;
+  color: var(--color-success);
+}
+
+.order-details {
+  background: var(--color-background);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+/* Shared polish */
+
+button {
+  font-family: inherit;
+  transition: background 0.25s ease,
+              color 0.25s ease,
+              transform 0.25s ease;
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-primary);
+}
+
+/* Accessibility */
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--color-accent-dark);
+  outline-offset: 3px;
+}

@@ -64,55 +64,69 @@ function Login() {
   };
 
   return (
-    <div className="auth-container">
-      <div className="auth-card">
-        <h1>Welcome Back!</h1>
-
-        <p className="auth-subtitle">
-          Login to your FoodieExpress account
-        </p>
-
-        <form className="auth-form" onSubmit={handleLogin}>
-          <div>
-            <label>Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                setMessage("");
-              }}
-              placeholder="Enter your email"
-              required
-            />
+    <main className="auth-container">
+      <section className="auth-layout auth-login-layout">
+        <div className="auth-visual auth-login-visual">
+          <div className="auth-brand">Foodie<span>Express</span></div>
+          <div className="auth-visual-content">
+            <span className="auth-eyebrow">WELCOME BACK</span>
+            <h2>Your favourite meals are just a login away.</h2>
+            <p>Discover delicious food and enjoy every bite.</p>
+            <div className="auth-food-decoration">🍽️</div>
           </div>
+        </div>
 
-          <div>
-            <label>Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setMessage("");
-              }}
-              placeholder="Enter your password"
-              required
-            />
-          </div>
+        <div className="auth-card auth-login-card">
+          <span className="auth-form-tag">YOUR FOOD JOURNEY</span>
+          <h1>Welcome Back!</h1>
+          <p className="auth-subtitle">
+            Login to your FoodieExpress account
+          </p>
 
-          <button className="auth-button" type="submit" disabled={loading}>
-            {loading ? "Logging in..." : "Login"}
-          </button>
-        </form>
+          <form className="auth-form" onSubmit={handleLogin}>
+            <div>
+              <label>Email Address</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setMessage("");
+                }}
+                placeholder="you@example.com"
+                autoComplete="email"
+                required
+              />
+            </div>
 
-        {message && <p className="auth-message">{message}</p>}
+            <div>
+              <label>Password</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setMessage("");
+                }}
+                placeholder="Enter your password"
+                autoComplete="current-password"
+                required
+              />
+            </div>
 
-        <p className="auth-footer">
-          Don't have an account? <Link to="/register">Register</Link>
-        </p>
-      </div>
-    </div>
+            <button className="auth-button" type="submit" disabled={loading}>
+              {loading ? "Logging in..." : "Login to Account"}
+            </button>
+          </form>
+
+          {message && <p className="auth-message">{message}</p>}
+
+          <p className="auth-footer">
+            New to FoodieExpress? <Link to="/register">Create an account</Link>
+          </p>
+        </div>
+      </section>
+    </main>
   );
 }
 

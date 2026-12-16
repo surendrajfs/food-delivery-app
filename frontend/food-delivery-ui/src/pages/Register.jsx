@@ -81,83 +81,99 @@ function Register() {
   };
 
   return (
-    <div className="auth-container">
-      <div className="auth-card">
-        <h1>Create Account</h1>
-
-        <p className="auth-subtitle">
-          Register to order your favourite food!
-        </p>
-
-        <form className="auth-form" onSubmit={handleRegister}>
-          <div>
-            <label>Full Name</label>
-            <input
-              name="name"
-              type="text"
-              placeholder="Enter your name"
-              value={form.name}
-              onChange={handleChange}
-              minLength={2}
-              maxLength={100}
-              required
-            />
+    <main className="auth-container">
+      <section className="auth-layout auth-register-layout">
+        <div className="auth-visual auth-register-visual">
+          <div className="auth-brand">Foodie<span>Express</span></div>
+          <div className="auth-visual-content">
+            <span className="auth-eyebrow">JOIN OUR FOOD COMMUNITY</span>
+            <h2>Good food brings people together.</h2>
+            <p>Create your account and discover your next favourite meal.</p>
+            <div className="auth-food-decoration">🥗</div>
           </div>
+        </div>
 
-          <div>
-            <label>Email Address</label>
-            <input
-              name="email"
-              type="email"
-              placeholder="Enter your email"
-              value={form.email}
-              onChange={handleChange}
-              required
-            />
-          </div>
-
-          <div>
-            <label>Password</label>
-            <input
-              name="password"
-              type="password"
-              placeholder="Create a password"
-              value={form.password}
-              onChange={handleChange}
-              minLength={8}
-              required
-            />
-          </div>
-
-          <div>
-            <label>Phone Number</label>
-            <input
-              name="phone"
-              type="tel"
-              placeholder="Enter 10-digit mobile number"
-              value={form.phone}
-              onChange={handleChange}
-              maxLength={10}
-              required
-            />
-          </div>
-
-          <button className="auth-button" type="submit" disabled={loading}>
-            {loading ? "Creating Account..." : "Create Account"}
-          </button>
-        </form>
-
-        {message && (
-          <p className={`auth-message ${isSuccess ? "success" : ""}`}>
-            {message}
+        <div className="auth-card auth-register-card">
+          <span className="auth-form-tag">GET STARTED</span>
+          <h1>Create Account</h1>
+          <p className="auth-subtitle">
+            Join FoodieExpress and start exploring!
           </p>
-        )}
 
-        <p className="auth-footer">
-          Already have an account? <Link to="/login">Login</Link>
-        </p>
-      </div>
-    </div>
+          <form className="auth-form" onSubmit={handleRegister}>
+            <div>
+              <label>Full Name</label>
+              <input
+                name="name"
+                type="text"
+                placeholder="Enter your full name"
+                value={form.name}
+                onChange={handleChange}
+                minLength={2}
+                maxLength={100}
+                autoComplete="name"
+                required
+              />
+            </div>
+
+            <div>
+              <label>Email Address</label>
+              <input
+                name="email"
+                type="email"
+                placeholder="you@example.com"
+                value={form.email}
+                onChange={handleChange}
+                autoComplete="email"
+                required
+              />
+            </div>
+
+            <div>
+              <label>Password</label>
+              <input
+                name="password"
+                type="password"
+                placeholder="Create a password (minimum 8 characters)"
+                value={form.password}
+                onChange={handleChange}
+                minLength={8}
+                autoComplete="new-password"
+                required
+              />
+            </div>
+
+            <div>
+              <label>Phone Number</label>
+              <input
+                name="phone"
+                type="tel"
+                placeholder="10-digit mobile number"
+                value={form.phone}
+                onChange={handleChange}
+                maxLength={10}
+                autoComplete="tel"
+                required
+              />
+            </div>
+
+            <button className="auth-button" type="submit" disabled={loading}>
+              {loading ? "Creating Account..." : "Create My Account"}
+            </button>
+          </form>
+
+          {message && (
+            <p className={`auth-message ${isSuccess ? "success" : ""}`}>
+              {message}
+            </p>
+          )}
+
+          <p className="auth-footer">
+            Already a member? <Link to="/login">Login to your account</Link>
+          </p>
+        </div>
+      </section>
+    </main>
   );
 }
 
