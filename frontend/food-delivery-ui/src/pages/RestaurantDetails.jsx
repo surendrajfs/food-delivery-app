@@ -32,8 +32,6 @@ function RestaurantDetails() {
       try {
         const response = await api.get(`/restaurants/${id}`);
 
-        console.log("Restaurant API Response:", response.data);
-
         const data =
           response.data?.restaurant ??
           response.data?.data ??
@@ -48,8 +46,8 @@ function RestaurantDetails() {
         if (isMounted) {
           setError(
             err.response?.data?.message ||
-            err.message ||
-            "Unable to load restaurant details."
+              err.message ||
+              "Unable to load restaurant details."
           );
         }
       }
@@ -58,8 +56,6 @@ function RestaurantDetails() {
         const response = await api.get(
           `/food-items/restaurant/${id}`
         );
-
-        console.log("Food Items API Response:", response.data);
 
         const data = Array.isArray(response.data)
           ? response.data
@@ -81,8 +77,8 @@ function RestaurantDetails() {
         if (isMounted) {
           setMenuError(
             err.response?.data?.message ||
-            err.message ||
-            "Unable to load food items."
+              err.message ||
+              "Unable to load food items."
           );
         }
       }
@@ -100,170 +96,228 @@ function RestaurantDetails() {
   }, [id]);
 
   if (loading) {
-    return <h2>Loading restaurant details...</h2>;
+    return (
+      <div className="restaurant-state">
+        <div className="loading-spinner" />
+        <h2>Preparing something delicious...</h2>
+        <p>Loading restaurant details and menu.</p>
+      </div>
+    );
   }
 
   if (error) {
-    return <h2>{error}</h2>;
+    return (
+      <div className="restaurant-state restaurant-state-error">
+        <h2>Unable to load restaurant</h2>
+        <p>{error}</p>
+      </div>
+    );
   }
 
   if (!restaurant) {
-    return <h2>Restaurant not found!</h2>;
+    return (
+      <div className="restaurant-state">
+        <h2>Restaurant not found!</h2>
+        <p>Please go back and explore other restaurants.</p>
+      </div>
+    );
   }
+
+  const availableFoods = foodItems.filter(
+    (food) => food.available !== false && food.available !== 0
+  );
 
   const categories = [
     "All",
     ...new Set(
-      foodItems.map((food) => food.category).filter(Boolean)
+      availableFoods.map((food) => food.category).filter(Boolean)
     ),
   ];
 
-  const filteredFoods = foodItems.filter((food) => {
-    const isAvailable =
-      food.available !== false &&
-      food.available !== 0;
-
-    const matchesCategory =
+  const filteredFoods = availableFoods.filter((food) => {
+    return (
       selectedCategory === "All" ||
-      food.category === selectedCategory;
-
-    return isAvailable && matchesCategory;
+      food.category === selectedCategory
+    );
   });
 
-  // Get the correct food image
   const getFoodImage = (food) => {
     return food.imageUrl || food.image || FALLBACK_IMAGE;
   };
 
-  // Get the correct restaurant image
   const restaurantImage =
-    restaurant.imageUrl ||
-    restaurant.image ||
-    FALLBACK_IMAGE;
+    restaurant.imageUrl || restaurant.image || FALLBACK_IMAGE;
 
   return (
-    <div className="restaurant-details-page">
+    <main className="restaurant-details-page">
+      {/* Restaurant Banner */}
+      <section className="details-header">
+        <div className="details-header-content">
+          <span className="restaurant-label">
+            <span className="restaurant-label-dot" />
+            RESTAURANT
+          </span>
 
-      {/* Restaurant Information */}
-      <div className="details-header">
-        <div>
           <h1>{restaurant.name}</h1>
 
-          <p>{restaurant.cuisine}</p>
+          <p className="restaurant-cuisine">
+            {restaurant.cuisine || "Delicious food, made fresh"}
+          </p>
 
           <div className="details-meta">
-            <span className="rating">
-              ★ {restaurant.rating}
-            </span>
+            {restaurant.rating != null && (
+              <span className="details-meta-item rating">
+                <span>★</span> {restaurant.rating}
+              </span>
+            )}
 
-            <span>{restaurant.deliveryTime}</span>
+            {restaurant.deliveryTime && (
+              <span className="details-meta-item">
+                <span>◷</span> {restaurant.deliveryTime}
+              </span>
+            )}
 
-            <span>{restaurant.price}</span>
+            {restaurant.price && (
+              <span className="details-meta-item">
+                {restaurant.price}
+              </span>
+            )}
           </div>
         </div>
 
-        <img
-          src={restaurantImage}
-          alt={restaurant.name}
-          onError={(e) => {
-            e.currentTarget.onerror = null;
-            e.currentTarget.src = FALLBACK_IMAGE;
-          }}
-        />
-      </div>
+        <div className="details-image-wrapper">
+          <img
+            src={restaurantImage}
+            alt={restaurant.name}
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = FALLBACK_IMAGE;
+            }}
+          />
+          <span className="details-image-tag">
+            Freshly prepared
+          </span>
+        </div>
+      </section>
 
-      {/* Menu Heading */}
-      <div className="menu-heading">
-        <h2>Our Menu</h2>
-        <p>Choose your favourite food</p>
-      </div>
+      {/* Menu Section */}
+      <section className="restaurant-menu-section">
+        <div className="menu-heading">
+          <div>
+            <span className="section-eyebrow">MADE WITH LOVE</span>
+            <h2>Explore Our Menu<span>.</span></h2>
+            <p>Choose your favourites and enjoy every bite.</p>
+          </div>
 
-      {/* Food Categories */}
-      <div className="category-container">
-        {categories.map((category) => (
-          <button
-            key={category}
-            className={
-              selectedCategory === category
-                ? "category-btn active"
-                : "category-btn"
-            }
-            onClick={() => setSelectedCategory(category)}
-          >
-            {category}
-          </button>
-        ))}
-      </div>
+          <div className="menu-count">
+            {availableFoods.length} items
+          </div>
+        </div>
 
-      {/* Menu Error */}
-      {menuError && (
-        <p className="error-message">
-          Menu: {menuError}
-        </p>
-      )}
-
-      {/* Food Items */}
-      <div className="food-grid">
-        {filteredFoods.length === 0 ? (
-          <p>No food items available.</p>
-        ) : (
-          filteredFoods.map((food) => {
-            const cartItem = cartItems.find(
-              (item) => item.id === food.id
-            );
-
-            const foodImage = getFoodImage(food);
-
-            return (
-              <div className="food-card" key={food.id}>
-
-                <img
-                  src={foodImage}
-                  alt={food.name}
-                  onLoad={() =>
-                    console.log("Image loaded:", food.name)
-                  }
-                  onError={(e) => {
-                    console.error(
-                      "Image failed:",
-                      food.name,
-                      e.currentTarget.src
-                    );
-
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = FALLBACK_IMAGE;
-                  }}
-                />
-
-                <div className="food-info">
-                  <h3>{food.name}</h3>
-
-                  <p>{food.description}</p>
-
-                  <div className="food-bottom">
-                    <strong>₹{food.price}</strong>
-
-                    <button
-                      className="add-cart-btn"
-                      onClick={() =>
-                        addToCart({
-                          ...food,
-                          image: food.image || food.imageUrl || FALLBACK_IMAGE,
-                        })
-                      }
-                    >
-                      {cartItem
-                        ? `Added (${cartItem.quantity})`
-                        : "ADD +"}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })
+        {/* Food Categories */}
+        {categories.length > 1 && (
+          <div className="category-container">
+            {categories.map((category) => (
+              <button
+                type="button"
+                key={category}
+                className={
+                  selectedCategory === category
+                    ? "category-btn active"
+                    : "category-btn"
+                }
+                onClick={() => setSelectedCategory(category)}
+              >
+                {category}
+              </button>
+            ))}
+          </div>
         )}
-      </div>
-    </div>
+
+        {menuError && (
+          <div className="error-message">
+            Menu: {menuError}
+          </div>
+        )}
+
+        {/* Food Cards */}
+        <div className="food-grid">
+          {filteredFoods.length === 0 ? (
+            <div className="empty-menu">
+              <span>🍽️</span>
+              <h3>No food items available</h3>
+              <p>Try another category or check back later.</p>
+            </div>
+          ) : (
+            filteredFoods.map((food) => {
+              const cartItem = cartItems.find(
+                (item) => item.id === food.id
+              );
+
+              const foodImage = getFoodImage(food);
+
+              return (
+                <article className="food-card" key={food.id}>
+                  <div className="food-image-wrapper">
+                    <img
+                      src={foodImage}
+                      alt={food.name}
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = FALLBACK_IMAGE;
+                      }}
+                    />
+
+                    {food.category && (
+                      <span className="food-category-tag">
+                        {food.category}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="food-info">
+                    <h3>{food.name}</h3>
+
+                    <p className="food-description">
+                      {food.description ||
+                        "Freshly prepared with quality ingredients."}
+                    </p>
+
+                    <div className="food-bottom">
+                      <div className="food-price">
+                        <span>PRICE</span>
+                        <strong>₹{food.price}</strong>
+                      </div>
+
+                      <button
+                        type="button"
+                        className={`add-cart-btn ${
+                          cartItem ? "added" : ""
+                        }`}
+                        onClick={() =>
+                          addToCart({
+                            ...food,
+                            image:
+                              food.image ||
+                              food.imageUrl ||
+                              FALLBACK_IMAGE,
+                          })
+                        }
+                      >
+                        {cartItem
+                          ? `Added (${cartItem.quantity})`
+                          : "ADD +"}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+      </section>
+    </main>
   );
 }
 
