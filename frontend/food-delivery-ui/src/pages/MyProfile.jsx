@@ -20,10 +20,12 @@ function MyProfile() {
   const [error, setError] = useState("");
 
   const fetchProfile = async () => {
+    setLoading(true);
+    setError("");
+
     try {
       const response = await api.get("/users/me");
       setProfile(response.data);
-      setError("");
     } catch (err) {
       const data = err.response?.data;
       setError(
@@ -41,7 +43,10 @@ function MyProfile() {
   }, []);
 
   const handleChange = (e) => {
-    setProfile({ ...profile, [e.target.name]: e.target.value });
+    setProfile((previous) => ({
+      ...previous,
+      [e.target.name]: e.target.value,
+    }));
     setMessage("");
     setError("");
   };
@@ -96,7 +101,7 @@ function MyProfile() {
         role: data.role,
       }));
 
-      setMessage("Profile updated successfully!");
+      setMessage("Your profile has been updated successfully!");
     } catch (err) {
       const data = err.response?.data;
       setError(
@@ -110,67 +115,127 @@ function MyProfile() {
   };
 
   if (loading) {
-    return <p className="profile-loading">Loading profile...</p>;
+    return (
+      <div className="profile-loading">
+        <div className="profile-spinner"></div>
+        <p>Loading your profile...</p>
+      </div>
+    );
   }
 
   if (error && !profile.email) {
     return (
       <div className="profile-container">
-        <p className="error-message">{error}</p>
-        <button onClick={fetchProfile}>Try Again</button>
+        <div className="profile-error-card">
+          <h2>Unable to load profile</h2>
+          <p className="error-message" role="alert">{error}</p>
+          <button type="button" onClick={fetchProfile}>
+            Try Again
+          </button>
+        </div>
       </div>
     );
   }
 
+  const initials = profile.name
+    ? profile.name.trim().charAt(0).toUpperCase()
+    : "U";
+
   return (
     <div className="profile-container">
-      <div className="profile-card">
-        <h2>My Profile</h2>
+      <div className="profile-layout">
+        <div className="profile-header">
+          <div className="profile-avatar">{initials}</div>
 
-        <p className="profile-subtitle">
-          View and update your personal information.
-        </p>
+          <h1>My Profile</h1>
+          <p>Manage your personal information and account details.</p>
 
-        {message && <p className="success-message">{message}</p>}
-        {error && <p className="error-message">{error}</p>}
+          <span className="profile-role">
+            {profile.role || "USER"}
+          </span>
+        </div>
 
-        <form onSubmit={handleSubmit}>
-          <label>Name</label>
-          <input
-            type="text"
-            name="name"
-            value={profile.name}
-            onChange={handleChange}
-            minLength={2}
-            maxLength={100}
-            required
-          />
+        <div className="profile-card">
+          <div className="profile-card-heading">
+            <h2>Personal Information</h2>
+            <p>Keep your account details up to date.</p>
+          </div>
 
-          <label>Email</label>
-          <input
-            type="email"
-            name="email"
-            value={profile.email}
-            onChange={handleChange}
-            required
-          />
+          {message && (
+            <p className="success-message" role="status">
+              {message}
+            </p>
+          )}
 
-          <label>Phone</label>
-          <input
-            type="tel"
-            name="phone"
-            value={profile.phone || ""}
-            onChange={handleChange}
-            maxLength={10}
-          />
+          {error && (
+            <p className="error-message" role="alert">
+              {error}
+            </p>
+          )}
 
-          <label>Role</label>
-          <input type="text" value={profile.role} readOnly />
+          <form onSubmit={handleSubmit}>
+            <div className="profile-form-group">
+              <label htmlFor="profile-name">Full Name</label>
+              <input
+                id="profile-name"
+                type="text"
+                name="name"
+                value={profile.name}
+                onChange={handleChange}
+                minLength={2}
+                maxLength={100}
+                placeholder="Enter your full name"
+                required
+              />
+            </div>
 
-          <button type="submit" disabled={saving}>
-            {saving ? "Saving..." : "Update Profile"}
-          </button>
-        </form>
+            <div className="profile-form-group">
+              <label htmlFor="profile-email">Email Address</label>
+              <input
+                id="profile-email"
+                type="email"
+                name="email"
+                value={profile.email}
+                onChange={handleChange}
+                placeholder="Enter your email"
+                required
+              />
+            </div>
+
+            <div className="profile-form-group">
+              <label htmlFor="profile-phone">Mobile Number</label>
+              <input
+                id="profile-phone"
+                type="tel"
+                name="phone"
+                value={profile.phone || ""}
+                onChange={handleChange}
+                maxLength={10}
+                placeholder="Enter 10-digit mobile number"
+              />
+              <small>Use a valid Indian mobile number.</small>
+            </div>
+
+            <div className="profile-form-group">
+              <label htmlFor="profile-role">Account Role</label>
+              <input
+                id="profile-role"
+                type="text"
+                value={profile.role}
+                readOnly
+              />
+              <small>Your account role cannot be changed here.</small>
+            </div>
+
+            <button
+              type="submit"
+              className="profile-submit-btn"
+              disabled={saving}
+            >
+              {saving ? "Saving Changes..." : "Save Changes"}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

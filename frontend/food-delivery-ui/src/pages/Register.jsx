@@ -17,8 +17,13 @@ function Register() {
   const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value,
+    });
+
     setMessage("");
+    setIsSuccess(false);
   };
 
   const handleRegister = async (event) => {
@@ -67,13 +72,21 @@ function Register() {
       );
 
       setIsSuccess(true);
-      setForm({ name: "", email: "", password: "", phone: "" });
+
+      setForm({
+        name: "",
+        email: "",
+        password: "",
+        phone: "",
+      });
     } catch (error) {
       const data = error.response?.data;
+
       setMessage(
         typeof data === "string"
           ? data
-          : data?.message || "Registration failed. Please try again."
+          : data?.message ||
+              "Registration failed. Please try again."
       );
     } finally {
       setLoading(false);
@@ -84,26 +97,41 @@ function Register() {
     <main className="auth-container">
       <section className="auth-layout auth-register-layout">
         <div className="auth-visual auth-register-visual">
-          <div className="auth-brand">Foodie<span>Express</span></div>
+          <div className="auth-brand">
+            Foodie<span>Express</span>
+          </div>
+
           <div className="auth-visual-content">
-            <span className="auth-eyebrow">JOIN OUR FOOD COMMUNITY</span>
+            <span className="auth-eyebrow">
+              JOIN OUR FOOD COMMUNITY
+            </span>
+
             <h2>Good food brings people together.</h2>
-            <p>Create your account and discover your next favourite meal.</p>
-            <div className="auth-food-decoration">🥗</div>
+
+            <p>
+              Create your account and discover your next favourite meal.
+            </p>
+
+            <div className="auth-food-decoration" aria-hidden="true">
+              🥗
+            </div>
           </div>
         </div>
 
         <div className="auth-card auth-register-card">
           <span className="auth-form-tag">GET STARTED</span>
+
           <h1>Create Account</h1>
+
           <p className="auth-subtitle">
             Join FoodieExpress and start exploring!
           </p>
 
           <form className="auth-form" onSubmit={handleRegister}>
             <div>
-              <label>Full Name</label>
+              <label htmlFor="register-name">Full Name</label>
               <input
+                id="register-name"
                 name="name"
                 type="text"
                 placeholder="Enter your full name"
@@ -117,8 +145,9 @@ function Register() {
             </div>
 
             <div>
-              <label>Email Address</label>
+              <label htmlFor="register-email">Email Address</label>
               <input
+                id="register-email"
                 name="email"
                 type="email"
                 placeholder="you@example.com"
@@ -130,11 +159,12 @@ function Register() {
             </div>
 
             <div>
-              <label>Password</label>
+              <label htmlFor="register-password">Password</label>
               <input
+                id="register-password"
                 name="password"
                 type="password"
-                placeholder="Create a password (minimum 8 characters)"
+                placeholder="Minimum 8 characters"
                 value={form.password}
                 onChange={handleChange}
                 minLength={8}
@@ -144,8 +174,9 @@ function Register() {
             </div>
 
             <div>
-              <label>Phone Number</label>
+              <label htmlFor="register-phone">Phone Number</label>
               <input
+                id="register-phone"
                 name="phone"
                 type="tel"
                 placeholder="10-digit mobile number"
@@ -157,19 +188,27 @@ function Register() {
               />
             </div>
 
-            <button className="auth-button" type="submit" disabled={loading}>
+            <button
+              className="auth-button"
+              type="submit"
+              disabled={loading}
+            >
               {loading ? "Creating Account..." : "Create My Account"}
             </button>
           </form>
 
           {message && (
-            <p className={`auth-message ${isSuccess ? "success" : ""}`}>
+            <p
+              className={`auth-message ${isSuccess ? "success" : ""}`}
+              role={isSuccess ? "status" : "alert"}
+            >
               {message}
             </p>
           )}
 
           <p className="auth-footer">
-            Already a member? <Link to="/login">Login to your account</Link>
+            Already a member?{" "}
+            <Link to="/login">Login to your account</Link>
           </p>
         </div>
       </section>
