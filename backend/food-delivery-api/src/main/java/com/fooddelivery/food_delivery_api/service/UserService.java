@@ -32,7 +32,7 @@ public class UserService {
         this.jwtService = jwtService;
     }
 
-    // REGISTER USER
+    // CUSTOMER REGISTRATION
     public String registerUser(RegisterRequest request) {
 
         if (userRepository.existsByEmail(request.getEmail())) {
@@ -46,11 +46,55 @@ public class UserService {
         user.setPassword(
                 passwordEncoder.encode(request.getPassword()));
         user.setPhone(request.getPhone());
+
+        // Public registration always creates CUSTOMER
         user.setRole("CUSTOMER");
 
         userRepository.save(user);
 
         return "Registration successful!";
+    }
+
+    // ADMIN: CREATE RESTAURANT OWNER
+    public UserProfileResponse createRestaurantOwner(
+            RegisterRequest request) {
+
+        if (request.getName() == null
+                || request.getName().isBlank()) {
+            throw new RuntimeException("Name cannot be empty");
+        }
+
+        if (request.getEmail() == null
+                || request.getEmail().isBlank()) {
+            throw new RuntimeException("Email cannot be empty");
+        }
+
+        if (request.getPassword() == null
+                || request.getPassword().length() < 8) {
+            throw new RuntimeException(
+                    "Password must contain at least 8 characters");
+        }
+
+        String email = request.getEmail().trim();
+
+        if (userRepository.existsByEmail(email)) {
+            throw new RuntimeException("Email already registered!");
+        }
+
+        User user = new User();
+
+        user.setName(request.getName().trim());
+        user.setEmail(email);
+        user.setPassword(
+                passwordEncoder.encode(request.getPassword()));
+        user.setPhone(request.getPhone());
+
+        // Only this admin-controlled method creates owners
+        user.setRole("RESTAURANT_OWNER");
+
+        User savedUser = userRepository.save(user);
+
+        return convertToProfileResponse(savedUser);
     }
 
     // LOGIN USER
@@ -134,7 +178,6 @@ public class UserService {
 
         User updatedUser = userRepository.save(user);
 
-        // Generate a new JWT token
         String newToken =
                 jwtService.generateToken(updatedUser.getEmail());
 

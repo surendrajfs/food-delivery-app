@@ -49,8 +49,19 @@ public class SecurityConfig {
                 // Allow internal Spring Boot error dispatches
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 
-                // Public APIs
+                // Public authentication APIs
                 .requestMatchers("/api/auth/**", "/api/test").permitAll()
+
+                // Owner-only restaurant management
+                // Keep these rules before the public GET and admin rules
+                .requestMatchers(
+                    "/api/restaurants/owner/**"
+                ).hasRole("RESTAURANT_OWNER")
+
+                // Owner-only food item management
+                .requestMatchers(
+                    "/api/food-items/owner/**"
+                ).hasRole("RESTAURANT_OWNER")
 
                 // Public restaurant and food item viewing
                 .requestMatchers(
@@ -115,7 +126,7 @@ public class SecurityConfig {
                     response.setContentType("application/json");
 
                     response.getWriter().write(
-                        "{\"error\":\"Forbidden: Admin access required\"}"
+                        "{\"error\":\"Forbidden: You do not have permission to access this resource\"}"
                     );
                 })
             )

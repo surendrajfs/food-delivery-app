@@ -1,9 +1,11 @@
+
 package com.fooddelivery.food_delivery_api.controller;
 
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import com.fooddelivery.food_delivery_api.entity.FoodItem;
@@ -20,6 +22,7 @@ public class FoodItemController {
         this.foodItemService = foodItemService;
     }
 
+    // Public: Get food items by restaurant
     @GetMapping("/restaurant/{restaurantId}")
     public ResponseEntity<List<FoodItem>> getFoodItemsByRestaurant(
             @PathVariable Long restaurantId) {
@@ -27,6 +30,7 @@ public class FoodItemController {
                 foodItemService.getFoodItemsByRestaurant(restaurantId));
     }
 
+    // Admin: Add food item
     @PostMapping("/restaurant/{restaurantId}")
     public ResponseEntity<FoodItem> addFoodItem(
             @PathVariable Long restaurantId,
@@ -35,6 +39,7 @@ public class FoodItemController {
                 .body(foodItemService.addFoodItem(restaurantId, foodItem));
     }
 
+    // Admin: Update food item
     @PutMapping("/{id}")
     public ResponseEntity<FoodItem> updateFoodItem(
             @PathVariable Long id,
@@ -43,9 +48,48 @@ public class FoodItemController {
                 foodItemService.updateFoodItem(id, foodItem));
     }
 
+    // Admin: Delete food item
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteFoodItem(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteFoodItem(
+            @PathVariable Long id) {
         foodItemService.deleteFoodItem(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // Owner: Add food item to an assigned restaurant
+    @PostMapping("/owner/restaurant/{restaurantId}")
+    public ResponseEntity<FoodItem> addFoodItemForOwner(
+            @PathVariable Long restaurantId,
+            @RequestBody FoodItem foodItem,
+            Authentication authentication) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                foodItemService.addFoodItemForOwner(
+                        restaurantId,
+                        authentication.getName(),
+                        foodItem));
+    }
+
+    // Owner: Update food item
+    @PutMapping("/owner/{id}")
+    public ResponseEntity<FoodItem> updateFoodItemForOwner(
+            @PathVariable Long id,
+            @RequestBody FoodItem foodItem,
+            Authentication authentication) {
+        return ResponseEntity.ok(
+                foodItemService.updateFoodItemForOwner(
+                        id,
+                        authentication.getName(),
+                        foodItem));
+    }
+
+    // Owner: Delete food item
+    @DeleteMapping("/owner/{id}")
+    public ResponseEntity<Void> deleteFoodItemForOwner(
+            @PathVariable Long id,
+            Authentication authentication) {
+        foodItemService.deleteFoodItemForOwner(
+                id,
+                authentication.getName());
         return ResponseEntity.noContent().build();
     }
 }
