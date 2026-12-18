@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import api from "../services/api";
+import "./AdminFoodItems.css";
 
 function AdminFoodItems() {
   const emptyForm = {
@@ -18,6 +19,7 @@ function AdminFoodItems() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("success");
   const [loadingRestaurants, setLoadingRestaurants] = useState(true);
   const [loadingItems, setLoadingItems] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -25,9 +27,15 @@ function AdminFoodItems() {
 
   const getErrorMessage = (error, fallback) => {
     const data = error.response?.data;
+
     return typeof data === "string"
       ? data
       : data?.message || fallback;
+  };
+
+  const showMessage = (text, type = "success") => {
+    setMessage(text);
+    setMessageType(type);
   };
 
   useEffect(() => {
@@ -40,7 +48,10 @@ function AdminFoodItems() {
           setSelectedRestaurant(String(response.data[0].id));
         }
       } catch (error) {
-        setMessage(getErrorMessage(error, "Failed to load restaurants."));
+        showMessage(
+          getErrorMessage(error, "Failed to load restaurants."),
+          "error"
+        );
       } finally {
         setLoadingRestaurants(false);
       }
@@ -63,7 +74,10 @@ function AdminFoodItems() {
       );
       setFoodItems(response.data);
     } catch (error) {
-      setMessage(getErrorMessage(error, "Failed to load food items."));
+      showMessage(
+        getErrorMessage(error, "Failed to load food items."),
+        "error"
+      );
     } finally {
       setLoadingItems(false);
     }
@@ -78,10 +92,10 @@ function AdminFoodItems() {
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
 
-    setForm({
-      ...form,
+    setForm((previous) => ({
+      ...previous,
       [name]: type === "checkbox" ? checked : value,
-    });
+    }));
 
     setMessage("");
   };
@@ -93,20 +107,21 @@ function AdminFoodItems() {
     const name = form.name.trim();
     const description = form.description.trim();
     const category = form.category.trim();
+    const imageUrl = form.imageUrl.trim();
     const price = Number(form.price);
 
-    if (!name || !description || !category || !form.imageUrl.trim()) {
-      setMessage("Please fill in all required fields.");
+    if (!name || !description || !category || !imageUrl) {
+      showMessage("Please fill in all required fields.", "error");
       return;
     }
 
     if (!Number.isFinite(price) || price <= 0) {
-      setMessage("Price must be greater than zero.");
+      showMessage("Price must be greater than zero.", "error");
       return;
     }
 
-    if (!/^https?:\/\/\S+$/i.test(form.imageUrl.trim())) {
-      setMessage("Please enter a valid image URL.");
+    if (!/^https?:\/\/\S+$/i.test(imageUrl)) {
+      showMessage("Please enter a valid image URL.", "error");
       return;
     }
 
@@ -115,7 +130,7 @@ function AdminFoodItems() {
       name,
       description,
       category,
-      imageUrl: form.imageUrl.trim(),
+      imageUrl,
       price,
     };
 
@@ -124,20 +139,23 @@ function AdminFoodItems() {
     try {
       if (editingId) {
         await api.put(`/food-items/${editingId}`, data);
-        setMessage("Food item updated successfully!");
+        showMessage("Food item updated successfully!");
       } else {
         await api.post(
           `/food-items/restaurant/${selectedRestaurant}`,
           data
         );
-        setMessage("Food item added successfully!");
+        showMessage("Food item added successfully!");
       }
 
       setForm(emptyForm);
       setEditingId(null);
       await loadFoodItems();
     } catch (error) {
-      setMessage(getErrorMessage(error, "Food item operation failed."));
+      showMessage(
+        getErrorMessage(error, "Food item operation failed."),
+        "error"
+      );
     } finally {
       setSaving(false);
     }
@@ -145,6 +163,7 @@ function AdminFoodItems() {
 
   const handleEdit = (item) => {
     setEditingId(item.id);
+
     setForm({
       name: item.name || "",
       description: item.description || "",
@@ -166,10 +185,13 @@ function AdminFoodItems() {
 
     try {
       await api.delete(`/food-items/${id}`);
-      setMessage("Food item deleted successfully!");
+      showMessage("Food item deleted successfully!");
       await loadFoodItems();
     } catch (error) {
-      setMessage(getErrorMessage(error, "Food item delete failed."));
+      showMessage(
+        getErrorMessage(error, "Food item delete failed."),
+        "error"
+      );
     } finally {
       setDeletingId(null);
     }
@@ -181,134 +203,317 @@ function AdminFoodItems() {
     setMessage("");
   };
 
-  return (
-    <div style={{ padding: "30px", maxWidth: "1100px", margin: "auto" }}>
-      <h2>Food Item Management</h2>
+  const selectedRestaurantName =
+    restaurants.find(
+      (restaurant) => String(restaurant.id) === selectedRestaurant
+    )?.name || "";
 
-      {message && <p role="status">{message}</p>}
+  return (
+    <main className="admin-food-page">
+      <section className="admin-food-header">
+        <div>
+          <span className="admin-food-eyebrow">FOODIEEXPRESS ADMIN</span>
+          <h1>Food Item Management</h1>
+          <p>
+            Manage your menu, update food details and control item availability.
+          </p>
+        </div>
+
+        <div className="admin-food-header-icon" aria-hidden="true">
+          🍽️
+        </div>
+      </section>
+
+      {message && (
+        <div
+          className={`admin-food-message ${
+            messageType === "error" ? "error" : "success"
+          }`}
+          role="status"
+        >
+          <span>{message}</span>
+          <button
+            type="button"
+            onClick={() => setMessage("")}
+            aria-label="Dismiss message"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {loadingRestaurants ? (
-        <p>Loading restaurants...</p>
+        <div className="admin-food-state">
+          <div className="admin-food-spinner" />
+          <p>Loading restaurants...</p>
+        </div>
       ) : restaurants.length === 0 ? (
-        <p>No restaurants found. Add a restaurant first.</p>
+        <div className="admin-food-empty">
+          <span>🏪</span>
+          <h2>No restaurants found</h2>
+          <p>Add a restaurant before managing its food items.</p>
+          <a href="/admin/restaurants">Go to Restaurant Management</a>
+        </div>
       ) : (
         <>
-          <label>Select Restaurant</label>
-          <select
-            value={selectedRestaurant}
-            onChange={(e) => setSelectedRestaurant(e.target.value)}
-            style={{
-              display: "block",
-              padding: "10px",
-              margin: "10px 0 20px",
-            }}
-          >
-            {restaurants.map((restaurant) => (
-              <option key={restaurant.id} value={restaurant.id}>
-                {restaurant.name}
-              </option>
-            ))}
-          </select>
+          <section className="admin-food-restaurant-selector">
+            <div>
+              <label htmlFor="food-restaurant">Select Restaurant</label>
+              <p>Choose the restaurant whose menu you want to manage.</p>
+            </div>
+
+            <select
+              id="food-restaurant"
+              value={selectedRestaurant}
+              onChange={(e) => setSelectedRestaurant(e.target.value)}
+            >
+              {restaurants.map((restaurant) => (
+                <option key={restaurant.id} value={restaurant.id}>
+                  {restaurant.name}
+                </option>
+              ))}
+            </select>
+          </section>
 
           {selectedRestaurant && (
-            <form onSubmit={handleSubmit}>
-              <h3>{editingId ? "Edit Food Item" : "Add Food Item"}</h3>
+            <section className="admin-food-form-section">
+              <div className="admin-food-section-heading">
+                <div>
+                  <span className="admin-food-eyebrow">
+                    {editingId ? "UPDATE MENU" : "BUILD YOUR MENU"}
+                  </span>
+                  <h2>{editingId ? "Edit Food Item" : "Add New Food Item"}</h2>
+                  <p>
+                    {editingId
+                      ? "Update the details of this menu item."
+                      : `Add a delicious item to ${selectedRestaurantName}.`}
+                  </p>
+                </div>
 
-              {["name", "description", "price", "imageUrl", "category"].map(
-                (field) => (
-                  <div key={field} style={{ marginBottom: "12px" }}>
-                    <label>{field}</label>
+                {editingId && (
+                  <span className="admin-food-edit-label">Editing item</span>
+                )}
+              </div>
+
+              <form className="admin-food-form" onSubmit={handleSubmit}>
+                <div className="admin-food-form-grid">
+                  <div className="admin-food-field">
+                    <label htmlFor="food-name">Food Name *</label>
                     <input
-                      name={field}
-                      type={field === "price" ? "number" : "text"}
-                      step={field === "price" ? "0.01" : undefined}
-                      min={field === "price" ? "0.01" : undefined}
-                      value={form[field]}
+                      id="food-name"
+                      name="name"
+                      type="text"
+                      placeholder="e.g. Premium Chicken Biryani"
+                      value={form.name}
                       onChange={handleChange}
                       required
-                      style={{
-                        display: "block",
-                        width: "100%",
-                        padding: "10px",
-                        marginTop: "5px",
-                      }}
                     />
                   </div>
-                )
-              )}
 
-              <label>
-                <input
-                  type="checkbox"
-                  name="available"
-                  checked={form.available}
-                  onChange={handleChange}
-                />
-                Available
-              </label>
+                  <div className="admin-food-field">
+                    <label htmlFor="food-category">Category *</label>
+                    <input
+                      id="food-category"
+                      name="category"
+                      type="text"
+                      placeholder="e.g. Biryani"
+                      value={form.category}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
 
-              <br /><br />
+                  <div className="admin-food-field">
+                    <label htmlFor="food-price">Price (₹) *</label>
+                    <input
+                      id="food-price"
+                      name="price"
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      placeholder="e.g. 250"
+                      value={form.price}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
 
-              <button type="submit" disabled={saving}>
-                {saving
-                  ? "Saving..."
-                  : editingId
-                    ? "Update Food Item"
-                    : "Add Food Item"}
-              </button>
+                  <div className="admin-food-field">
+                    <label htmlFor="food-image">Image URL *</label>
+                    <input
+                      id="food-image"
+                      name="imageUrl"
+                      type="url"
+                      placeholder="https://example.com/food.jpg"
+                      value={form.imageUrl}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
 
-              {editingId && (
-                <button
-                  type="button"
-                  onClick={cancelEdit}
-                  disabled={saving}
-                >
-                  Cancel
-                </button>
-              )}
-            </form>
+                  <div className="admin-food-field admin-food-description-field">
+                    <label htmlFor="food-description">Description *</label>
+                    <textarea
+                      id="food-description"
+                      name="description"
+                      rows="4"
+                      placeholder="Describe the food item..."
+                      value={form.description}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="admin-food-field admin-food-availability-field">
+                    <span className="admin-food-label">Availability</span>
+                    <label className="admin-food-toggle">
+                      <input
+                        type="checkbox"
+                        name="available"
+                        checked={form.available}
+                        onChange={handleChange}
+                      />
+                      <span className="admin-food-toggle-track" />
+                      <span>
+                        {form.available ? "Available for customers" : "Unavailable"}
+                      </span>
+                    </label>
+                    <p>Control whether customers can order this item.</p>
+                  </div>
+                </div>
+
+                {form.imageUrl.trim() &&
+                  /^https?:\/\/\S+$/i.test(form.imageUrl.trim()) && (
+                    <div className="admin-food-preview">
+                      <span>IMAGE PREVIEW</span>
+                      <img
+                        src={form.imageUrl}
+                        alt="Food item preview"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                        onLoad={(e) => {
+                          e.currentTarget.style.display = "block";
+                        }}
+                      />
+                    </div>
+                  )}
+
+                <div className="admin-food-form-actions">
+                  <button
+                    type="submit"
+                    className="admin-food-primary-btn"
+                    disabled={saving}
+                  >
+                    {saving
+                      ? "Saving..."
+                      : editingId
+                        ? "Update Food Item"
+                        : "＋ Add Food Item"}
+                  </button>
+
+                  {editingId && (
+                    <button
+                      type="button"
+                      className="admin-food-secondary-btn"
+                      onClick={cancelEdit}
+                      disabled={saving}
+                    >
+                      Cancel Edit
+                    </button>
+                  )}
+                </div>
+              </form>
+            </section>
           )}
         </>
       )}
 
-      <hr />
-
-      <h3>Food Items ({foodItems.length})</h3>
-
-      {loadingItems ? (
-        <p>Loading food items...</p>
-      ) : foodItems.length === 0 ? (
-        <p>No food items available for this restaurant.</p>
-      ) : (
-        foodItems.map((item) => (
-          <div
-            key={item.id}
-            style={{
-              border: "1px solid #ccc",
-              padding: "15px",
-              marginBottom: "12px",
-              borderRadius: "8px",
-            }}
-          >
-            <h3>{item.name}</h3>
-            <p>{item.description}</p>
-            <p>Price: ₹{item.price}</p>
-            <p>Category: {item.category}</p>
-            <p>Status: {item.available ? "Available" : "Unavailable"}</p>
-
-            <button onClick={() => handleEdit(item)}>Edit</button>
-
-            <button
-              onClick={() => handleDelete(item.id)}
-              disabled={deletingId === item.id}
-              style={{ marginLeft: "10px" }}
-            >
-              {deletingId === item.id ? "Deleting..." : "Delete"}
-            </button>
+      <section className="admin-food-list-section">
+        <div className="admin-food-list-heading">
+          <div>
+            <span className="admin-food-eyebrow">YOUR RESTAURANT MENU</span>
+            <h2>Food Items</h2>
           </div>
-        ))
-      )}
-    </div>
+
+          <span className="admin-food-count">
+            {foodItems.length} {foodItems.length === 1 ? "item" : "items"}
+          </span>
+        </div>
+
+        {loadingItems ? (
+          <div className="admin-food-state">
+            <div className="admin-food-spinner" />
+            <p>Loading food items...</p>
+          </div>
+        ) : foodItems.length === 0 ? (
+          <div className="admin-food-empty">
+            <span>🥗</span>
+            <h2>No food items yet</h2>
+            <p>Add your first food item using the form above.</p>
+          </div>
+        ) : (
+          <div className="admin-food-grid">
+            {foodItems.map((item) => (
+              <article className="admin-food-card" key={item.id}>
+                <div className="admin-food-card-image">
+                  {item.imageUrl ? (
+                    <img
+                      src={item.imageUrl}
+                      alt={item.name}
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                    />
+                  ) : (
+                    <span>🍽️</span>
+                  )}
+
+                  <span
+                    className={`admin-food-status ${
+                      item.available ? "available" : "unavailable"
+                    }`}
+                  >
+                    {item.available ? "Available" : "Unavailable"}
+                  </span>
+                </div>
+
+                <div className="admin-food-card-content">
+                  <div className="admin-food-card-topline">
+                    <span className="admin-food-category">{item.category}</span>
+                    <strong>₹{Number(item.price).toFixed(2)}</strong>
+                  </div>
+
+                  <h3>{item.name}</h3>
+                  <p className="admin-food-description">
+                    {item.description}
+                  </p>
+
+                  <div className="admin-food-card-actions">
+                    <button
+                      type="button"
+                      className="admin-food-edit-btn"
+                      onClick={() => handleEdit(item)}
+                    >
+                      Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      className="admin-food-delete-btn"
+                      onClick={() => handleDelete(item.id)}
+                      disabled={deletingId === item.id}
+                    >
+                      {deletingId === item.id ? "Deleting..." : "Delete"}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
   );
 }
 
