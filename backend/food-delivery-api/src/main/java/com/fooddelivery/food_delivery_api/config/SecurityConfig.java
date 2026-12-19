@@ -37,7 +37,6 @@ public class SecurityConfig {
         http
             .csrf(csrf -> csrf.disable())
 
-            // Enable centralized CORS configuration
             .cors(cors ->
                 cors.configurationSource(corsConfigurationSource())
             )
@@ -48,10 +47,8 @@ public class SecurityConfig {
 
             .authorizeHttpRequests(auth -> auth
 
-                // Allow internal Spring Boot error dispatches
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 
-                // Allow browser CORS preflight requests
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
                 // Public authentication APIs
@@ -66,6 +63,11 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/api/food-items/owner/**"
                 ).hasRole("RESTAURANT_OWNER")
+
+                // Delivery partner-only APIs
+                .requestMatchers(
+                    "/api/delivery/**"
+                ).hasRole("DELIVERY_PARTNER")
 
                 // Public restaurant and food item viewing
                 .requestMatchers(
@@ -101,7 +103,7 @@ public class SecurityConfig {
                     HttpMethod.DELETE, "/api/food-items/**"
                 ).hasRole("ADMIN")
 
-                // Admin dashboard and order management
+                // Admin dashboard and management APIs
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                 // Admin order status management

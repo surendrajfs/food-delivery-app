@@ -59,21 +59,7 @@ public class UserService {
     public UserProfileResponse createRestaurantOwner(
             RegisterRequest request) {
 
-        if (request.getName() == null
-                || request.getName().isBlank()) {
-            throw new RuntimeException("Name cannot be empty");
-        }
-
-        if (request.getEmail() == null
-                || request.getEmail().isBlank()) {
-            throw new RuntimeException("Email cannot be empty");
-        }
-
-        if (request.getPassword() == null
-                || request.getPassword().length() < 8) {
-            throw new RuntimeException(
-                    "Password must contain at least 8 characters");
-        }
+        validateAccountRequest(request);
 
         String email = request.getEmail().trim();
 
@@ -89,12 +75,59 @@ public class UserService {
                 passwordEncoder.encode(request.getPassword()));
         user.setPhone(request.getPhone());
 
-        // Only this admin-controlled method creates owners
         user.setRole("RESTAURANT_OWNER");
 
         User savedUser = userRepository.save(user);
 
         return convertToProfileResponse(savedUser);
+    }
+
+    // ADMIN: CREATE DELIVERY PARTNER
+    public UserProfileResponse createDeliveryPartner(
+            RegisterRequest request) {
+
+        validateAccountRequest(request);
+
+        String email = request.getEmail().trim();
+
+        if (userRepository.existsByEmail(email)) {
+            throw new RuntimeException("Email already registered!");
+        }
+
+        User user = new User();
+
+        user.setName(request.getName().trim());
+        user.setEmail(email);
+        user.setPassword(
+                passwordEncoder.encode(request.getPassword()));
+        user.setPhone(request.getPhone());
+
+        // Only admin-controlled creation creates delivery partners
+        user.setRole("DELIVERY_PARTNER");
+
+        User savedUser = userRepository.save(user);
+
+        return convertToProfileResponse(savedUser);
+    }
+
+    // COMMON ACCOUNT VALIDATION
+    private void validateAccountRequest(RegisterRequest request) {
+
+        if (request.getName() == null
+                || request.getName().isBlank()) {
+            throw new RuntimeException("Name cannot be empty");
+        }
+
+        if (request.getEmail() == null
+                || request.getEmail().isBlank()) {
+            throw new RuntimeException("Email cannot be empty");
+        }
+
+        if (request.getPassword() == null
+                || request.getPassword().length() < 8) {
+            throw new RuntimeException(
+                    "Password must contain at least 8 characters");
+        }
     }
 
     // LOGIN USER
