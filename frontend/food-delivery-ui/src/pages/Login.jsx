@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate, useLocation, Link } from "react-router-dom";
@@ -9,8 +8,13 @@ function getRoleHome(role) {
   switch (role?.toUpperCase()) {
     case "ADMIN":
       return "/admin/dashboard";
+
     case "RESTAURANT_OWNER":
       return "/owner/dashboard";
+
+    case "DELIVERY_PARTNER":
+      return "/delivery/dashboard";
+
     case "CUSTOMER":
     default:
       return "/";
@@ -30,6 +34,9 @@ function canAccessPath(role, path) {
   const isOwnerPath =
     path === "/owner" || path.startsWith("/owner/");
 
+  const isDeliveryPath =
+    path === "/delivery" || path.startsWith("/delivery/");
+
   if (normalizedRole === "ADMIN") {
     return isAdminPath;
   }
@@ -38,8 +45,12 @@ function canAccessPath(role, path) {
     return isOwnerPath;
   }
 
+  if (normalizedRole === "DELIVERY_PARTNER") {
+    return isDeliveryPath;
+  }
+
   if (normalizedRole === "CUSTOMER") {
-    return !isAdminPath && !isOwnerPath;
+    return !isAdminPath && !isOwnerPath && !isDeliveryPath;
   }
 
   return false;

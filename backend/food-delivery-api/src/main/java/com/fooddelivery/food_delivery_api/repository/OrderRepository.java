@@ -1,4 +1,3 @@
-
 package com.fooddelivery.food_delivery_api.repository;
 
 import java.util.List;
@@ -13,4 +12,6 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByUserOrderByOrderDateDesc(User user);
 
     List<Order> findAllByOrderByOrderDateDesc();
+
+    List<Order> findByDeliveryPartnerOrderByOrderDateDesc(User deliveryPartner);
 }

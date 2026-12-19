@@ -1,0 +1,374 @@
+import { useCallback, useEffect, useState } from "react";
+import api from "../services/api";
+import "./DeliveryDashboard.css";
+
+function getErrorMessage(error) {
+  const data = error.response?.data;
+
+  if (typeof data === "string") {
+    return data;
+  }
+
+  return (
+    data?.message ||
+    data?.error ||
+    "Something went wrong. Please try again."
+  );
+}
+
+function formatDate(dateValue) {
+  if (!dateValue) {
+    return "Not available";
+  }
+
+  const date = new Date(dateValue);
+
+  if (Number.isNaN(date.getTime())) {
+    return dateValue;
+  }
+
+  return date.toLocaleString();
+}
+
+function DeliveryDashboard() {
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [actionLoading, setActionLoading] = useState(null);
+
+  const fetchOrders = useCallback(async () => {
+    try {
+      setError("");
+
+      const response = await api.get("/delivery/orders");
+
+      setOrders(Array.isArray(response.data) ? response.data : []);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
+
+  const handleAssignmentAction = async (orderId, action) => {
+    const actionName = action === "accept" ? "accept" : "reject";
+
+    try {
+      setActionLoading({
+        orderId,
+        action,
+      });
+
+      setError("");
+      setSuccess("");
+
+      await api.put(
+        `/delivery/orders/${orderId}/${actionName}`
+      );
+
+      setSuccess(
+        action === "accept"
+          ? `Order #${orderId} accepted successfully.`
+          : `Order #${orderId} rejected successfully.`
+      );
+
+      await fetchOrders();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const assignedCount = orders.filter(
+    (order) => order.assignmentStatus === "ASSIGNED"
+  ).length;
+
+  const acceptedCount = orders.filter(
+    (order) => order.assignmentStatus === "ACCEPTED"
+  ).length;
+
+  const rejectedCount = orders.filter(
+    (order) => order.assignmentStatus === "REJECTED"
+  ).length;
+
+  if (loading) {
+    return (
+      <main className="delivery-page">
+        <div className="delivery-loading">
+          Loading delivery dashboard...
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="delivery-page">
+      <section className="delivery-header">
+        <div>
+          <span className="delivery-eyebrow">
+            DELIVERY PARTNER PORTAL
+          </span>
+
+          <h1>Delivery Dashboard</h1>
+
+          <p>
+            Manage your assigned orders and delivery assignments.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className="delivery-refresh-button"
+          onClick={fetchOrders}
+          disabled={Boolean(actionLoading)}
+        >
+          ↻ Refresh Orders
+        </button>
+      </section>
+
+      {error && (
+        <div className="delivery-alert delivery-alert-error" role="alert">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div
+          className="delivery-alert delivery-alert-success"
+          role="status"
+        >
+          {success}
+        </div>
+      )}
+
+      <section className="delivery-stats">
+        <div className="delivery-stat-card">
+          <span>Total Orders</span>
+          <strong>{orders.length}</strong>
+        </div>
+
+        <div className="delivery-stat-card">
+          <span>New Assignments</span>
+          <strong>{assignedCount}</strong>
+        </div>
+
+        <div className="delivery-stat-card">
+          <span>Accepted</span>
+          <strong>{acceptedCount}</strong>
+        </div>
+
+        <div className="delivery-stat-card">
+          <span>Rejected</span>
+          <strong>{rejectedCount}</strong>
+        </div>
+      </section>
+
+      <section className="delivery-orders-section">
+        <div className="delivery-section-heading">
+          <div>
+            <h2>My Assigned Orders</h2>
+            <p>Orders assigned to your delivery partner account.</p>
+          </div>
+        </div>
+
+        {orders.length === 0 ? (
+          <div className="delivery-empty">
+            <div className="delivery-empty-icon">📦</div>
+            <h3>No Assigned Orders</h3>
+            <p>
+              You don't have any delivery assignments right now.
+              Check again later.
+            </p>
+          </div>
+        ) : (
+          <div className="delivery-order-list">
+            {orders.map((order) => {
+              const isAssigned =
+                order.assignmentStatus === "ASSIGNED";
+
+              const isActionLoading =
+                actionLoading?.orderId === order.id;
+
+              return (
+                <article
+                  className="delivery-order-card"
+                  key={order.id}
+                >
+                  <div className="delivery-order-top">
+                    <div>
+                      <span className="delivery-order-label">
+                        ORDER
+                      </span>
+
+                      <h3>#{order.id}</h3>
+                    </div>
+
+                    <div className="delivery-status-group">
+                      <span
+                        className={`delivery-status delivery-assignment-${(
+                          order.assignmentStatus || "unknown"
+                        ).toLowerCase()}`}
+                      >
+                        {order.assignmentStatus || "UNKNOWN"}
+                      </span>
+
+                      <span
+                        className={`delivery-status delivery-order-status-${(
+                          order.orderStatus || "unknown"
+                        ).toLowerCase()}`}
+                      >
+                        {order.orderStatus || "UNKNOWN"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="delivery-order-details">
+                    <div className="delivery-detail-block">
+                      <h4>Customer Details</h4>
+
+                      <p>
+                        <strong>Name:</strong>{" "}
+                        {order.customerName || "Not available"}
+                      </p>
+
+                      <p>
+                        <strong>Email:</strong>{" "}
+                        {order.customerEmail || "Not available"}
+                      </p>
+
+                      <p>
+                        <strong>Phone:</strong>{" "}
+                        {order.customerPhone ? (
+                          <a href={`tel:${order.customerPhone}`}>
+                            {order.customerPhone}
+                          </a>
+                        ) : (
+                          "Not available"
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="delivery-detail-block">
+                      <h4>Delivery Address</h4>
+
+                      <p className="delivery-address">
+                        📍 {order.deliveryAddress || "Not available"}
+                      </p>
+
+                      <h4 className="delivery-restaurant-heading">
+                        Restaurant
+                      </h4>
+
+                      <p>
+                        {order.restaurantNames?.length
+                          ? order.restaurantNames.join(", ")
+                          : "Not available"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="delivery-items-section">
+                    <h4>Order Items</h4>
+
+                    {order.items?.length ? (
+                      <div className="delivery-items-list">
+                        {order.items.map((item) => (
+                          <div
+                            className="delivery-item"
+                            key={item.id}
+                          >
+                            <div>
+                              <strong>{item.foodName}</strong>
+                              <span>
+                                Quantity: {item.quantity}
+                              </span>
+                            </div>
+
+                            <strong>
+                              ₹{Number(item.subtotal ?? (
+                                item.price * item.quantity
+                              )).toFixed(2)}
+                            </strong>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p>No item details available.</p>
+                    )}
+                  </div>
+
+                  <div className="delivery-order-footer">
+                    <div>
+                      <span>Order Date</span>
+                      <p>{formatDate(order.orderDate)}</p>
+                    </div>
+
+                    <div className="delivery-total">
+                      <span>Total Amount</span>
+                      <strong>
+                        ₹{Number(order.totalAmount || 0).toFixed(2)}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {isAssigned && (
+                    <div className="delivery-actions">
+                      <button
+                        type="button"
+                        className="delivery-accept-button"
+                        disabled={Boolean(actionLoading)}
+                        onClick={() =>
+                          handleAssignmentAction(order.id, "accept")
+                        }
+                      >
+                        {isActionLoading &&
+                        actionLoading.action === "accept"
+                          ? "Accepting..."
+                          : "✓ Accept Assignment"}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="delivery-reject-button"
+                        disabled={Boolean(actionLoading)}
+                        onClick={() =>
+                          handleAssignmentAction(order.id, "reject")
+                        }
+                      >
+                        {isActionLoading &&
+                        actionLoading.action === "reject"
+                          ? "Rejecting..."
+                          : "✕ Reject Assignment"}
+                      </button>
+                    </div>
+                  )}
+
+                  {order.assignmentStatus === "ACCEPTED" && (
+                    <div className="delivery-accepted-message">
+                      ✓ You have accepted this delivery assignment.
+                    </div>
+                  )}
+
+                  {order.assignmentStatus === "REJECTED" && (
+                    <div className="delivery-rejected-message">
+                      This assignment was rejected. It may appear again
+                      if the admin reassigns it.
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+export default DeliveryDashboard;

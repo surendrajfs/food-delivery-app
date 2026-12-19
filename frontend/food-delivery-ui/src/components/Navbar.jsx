@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -23,6 +22,7 @@ function Navbar() {
   const isAdmin = role === "ADMIN";
   const isCustomer = role === "CUSTOMER";
   const isOwner = role === "RESTAURANT_OWNER";
+  const isDeliveryPartner = role === "DELIVERY_PARTNER";
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -111,6 +111,13 @@ function Navbar() {
                 Food Item Management
               </Link>
             </>
+          )}
+
+          {/* Delivery Partner navigation */}
+          {isAuthenticated && isDeliveryPartner && (
+            <Link to="/delivery/dashboard" onClick={closeMenu}>
+              🚚 Delivery Dashboard
+            </Link>
           )}
 
           {/* User authentication */}

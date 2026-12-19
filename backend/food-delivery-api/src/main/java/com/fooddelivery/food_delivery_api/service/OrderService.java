@@ -1,4 +1,3 @@
-
 package com.fooddelivery.food_delivery_api.service;
 
 import java.time.LocalDateTime;
@@ -6,6 +5,10 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.fooddelivery.food_delivery_api.dto.AdminOrderResponse;
+import com.fooddelivery.food_delivery_api.dto.DeliveryOrderResponse;
+import com.fooddelivery.food_delivery_api.dto.OrderDetailsResponse;
 
 import com.fooddelivery.food_delivery_api.entity.CartItem;
 import com.fooddelivery.food_delivery_api.entity.FoodItem;
@@ -17,159 +20,308 @@ import com.fooddelivery.food_delivery_api.repository.OrderItemRepository;
 import com.fooddelivery.food_delivery_api.repository.CartItemRepository;
 import com.fooddelivery.food_delivery_api.repository.OrderRepository;
 import com.fooddelivery.food_delivery_api.repository.UserRepository;
-import com.fooddelivery.food_delivery_api.dto.AdminOrderResponse;
-
-import com.fooddelivery.food_delivery_api.dto.OrderDetailsResponse;
 
 @Service
 public class OrderService {
 
-	private final OrderRepository orderRepository;
-	private final OrderItemRepository orderItemRepository;
-	private final CartItemRepository cartItemRepository;
-	private final UserRepository userRepository;
+    private final OrderRepository orderRepository;
+    private final OrderItemRepository orderItemRepository;
+    private final CartItemRepository cartItemRepository;
+    private final UserRepository userRepository;
 
-	// Constructor injection
-	public OrderService(OrderRepository orderRepository, OrderItemRepository orderItemRepository,
-			CartItemRepository cartItemRepository, UserRepository userRepository) {
+    public OrderService(
+            OrderRepository orderRepository,
+            OrderItemRepository orderItemRepository,
+            CartItemRepository cartItemRepository,
+            UserRepository userRepository) {
 
-		this.orderRepository = orderRepository;
-		this.orderItemRepository = orderItemRepository;
-		this.cartItemRepository = cartItemRepository;
-		this.userRepository = userRepository;
-	}
+        this.orderRepository = orderRepository;
+        this.orderItemRepository = orderItemRepository;
+        this.cartItemRepository = cartItemRepository;
+        this.userRepository = userRepository;
+    }
 
-	@Transactional
-	public Order placeOrder(String email, String deliveryAddress) {
+    // ==========================================
+    // CUSTOMER ORDER OPERATIONS
+    // ==========================================
 
-		// 1. Find customer
-		User user = userRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
+    @Transactional
+    public Order placeOrder(String email, String deliveryAddress) {
 
-		// 2. Get cart items
-		List<CartItem> cartItems = cartItemRepository.findByUser(user);
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
 
-		// 3. Check empty cart
-		if (cartItems.isEmpty()) {
-			throw new RuntimeException("Your cart is empty");
-		}
+        List<CartItem> cartItems = cartItemRepository.findByUser(user);
 
-		// 4. Validate address
-		if (deliveryAddress == null || deliveryAddress.isBlank()) {
-			throw new RuntimeException("Delivery address is required");
-		}
+        if (cartItems.isEmpty()) {
+            throw new RuntimeException("Your cart is empty");
+        }
 
-		// 5. Calculate total
-		double totalAmount = 0;
+        if (deliveryAddress == null || deliveryAddress.isBlank()) {
+            throw new RuntimeException("Delivery address is required");
+        }
 
-		for (CartItem cartItem : cartItems) {
+        double totalAmount = 0;
 
-			FoodItem food = cartItem.getFoodItem();
+        for (CartItem cartItem : cartItems) {
 
-			if (!food.isAvailable()) {
-				throw new RuntimeException(food.getName() + " is currently unavailable");
-			}
+            FoodItem food = cartItem.getFoodItem();
 
-			if (cartItem.getQuantity() <= 0 || food.getPrice() < 0) {
-				throw new RuntimeException("Invalid food quantity or price");
-			}
+            if (!food.isAvailable()) {
+                throw new RuntimeException(food.getName() + " is currently unavailable");
+            }
 
-			totalAmount += food.getPrice() * cartItem.getQuantity();
-		}
+            if (cartItem.getQuantity() <= 0 || food.getPrice() < 0) {
+                throw new RuntimeException("Invalid food quantity or price");
+            }
 
-		// 6. Create order
-		Order order = new Order();
+            totalAmount += food.getPrice() * cartItem.getQuantity();
+        }
 
-		order.setUser(user);
-		order.setDeliveryAddress(deliveryAddress);
-		order.setTotalAmount(totalAmount);
-		order.setStatus("PENDING");
-		order.setOrderDate(LocalDateTime.now());
+        Order order = new Order();
 
-		// 7. Save order
-		order = orderRepository.save(order);
+        order.setUser(user);
+        order.setDeliveryAddress(deliveryAddress);
+        order.setTotalAmount(totalAmount);
+        order.setStatus("PENDING");
+        order.setDeliveryAssignmentStatus("NOT_ASSIGNED");
+        order.setOrderDate(LocalDateTime.now());
 
-		// 8. Save order items
-		for (CartItem cartItem : cartItems) {
+        order = orderRepository.save(order);
 
-			OrderItem orderItem = new OrderItem();
+        for (CartItem cartItem : cartItems) {
 
-			orderItem.setOrder(order);
-			orderItem.setFoodItem(cartItem.getFoodItem());
-			orderItem.setQuantity(cartItem.getQuantity());
-			orderItem.setPrice(cartItem.getFoodItem().getPrice());
+            OrderItem orderItem = new OrderItem();
 
-			orderItemRepository.save(orderItem);
-		}
+            orderItem.setOrder(order);
+            orderItem.setFoodItem(cartItem.getFoodItem());
+            orderItem.setQuantity(cartItem.getQuantity());
+            orderItem.setPrice(cartItem.getFoodItem().getPrice());
 
-		// 9. Clear cart
-		cartItemRepository.deleteByUser(user);
+            orderItemRepository.save(orderItem);
+        }
 
-		// 10. Return order
-		return order;
-	}
+        cartItemRepository.deleteByUser(user);
 
-	@Transactional(readOnly = true)
-	public List<Order> getMyOrders(String email) {
+        return order;
+    }
 
-		User user = userRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
+    @Transactional(readOnly = true)
+    public List<Order> getMyOrders(String email) {
 
-		return orderRepository.findByUserOrderByOrderDateDesc(user);
-	}
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
 
-	@Transactional(readOnly = true)
-	public OrderDetailsResponse getOrderDetails(String email, Long orderId) {
+        return orderRepository.findByUserOrderByOrderDateDesc(user);
+    }
 
-		User user = userRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
+    @Transactional(readOnly = true)
+    public OrderDetailsResponse getOrderDetails(String email, Long orderId) {
 
-		Order order = orderRepository.findById(orderId).orElseThrow(() -> new RuntimeException("Order not found"));
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
 
-		if (!order.getUser().getId().equals(user.getId())) {
-			throw new RuntimeException("You are not authorized to view this order");
-		}
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found"));
 
-		List<OrderItem> items = orderItemRepository.findByOrder_Id(orderId);
+        if (!order.getUser().getId().equals(user.getId())) {
+            throw new RuntimeException("You are not authorized to view this order");
+        }
 
-		return new OrderDetailsResponse(order, items);
-	}
+        List<OrderItem> items = orderItemRepository.findByOrder_Id(orderId);
 
-	@Transactional
-	public Order updateOrderStatus(Long orderId, String status) {
+        return new OrderDetailsResponse(order, items);
+    }
 
-		// 1. Validate status
-		if (status == null || status.isBlank()) {
-			throw new RuntimeException("Order status is required");
-		}
+    // ==========================================
+    // ADMIN ORDER OPERATIONS
+    // ==========================================
 
-		String newStatus = status.trim().toUpperCase();
+    @Transactional
+    public Order updateOrderStatus(Long orderId, String status) {
 
-		// 2. Allow only valid statuses
-		List<String> allowedStatuses = List.of("PENDING", "CONFIRMED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED",
-				"CANCELLED");
+        if (status == null || status.isBlank()) {
+            throw new RuntimeException("Order status is required");
+        }
 
-		if (!allowedStatuses.contains(newStatus)) {
-			throw new RuntimeException("Invalid order status");
-		}
+        String newStatus = status.trim().toUpperCase();
 
-		// 3. Find order
-		Order order = orderRepository.findById(orderId).orElseThrow(() -> new RuntimeException("Order not found"));
+        List<String> allowedStatuses = List.of(
+                "PENDING",
+                "CONFIRMED",
+                "PREPARING",
+                "OUT_FOR_DELIVERY",
+                "DELIVERED",
+                "CANCELLED"
+        );
 
-		// 4. Update status
-		order.setStatus(newStatus);
+        if (!allowedStatuses.contains(newStatus)) {
+            throw new RuntimeException("Invalid order status");
+        }
 
-		// 5. Save updated order
-		return orderRepository.save(order);
-	}
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found"));
 
-	@Transactional(readOnly = true)
-	public List<AdminOrderResponse> getAllOrdersForAdmin() {
+        order.setStatus(newStatus);
 
-		List<Order> orders = orderRepository.findAllByOrderByOrderDateDesc();
+        return orderRepository.save(order);
+    }
 
-		return orders.stream().map(order -> {
-			List<OrderItem> items = orderItemRepository.findByOrder_Id(order.getId());
+    @Transactional(readOnly = true)
+    public List<AdminOrderResponse> getAllOrdersForAdmin() {
 
-			return new AdminOrderResponse(order, items);
-		}).toList();
-	}
+        List<Order> orders = orderRepository.findAllByOrderByOrderDateDesc();
 
+        return orders.stream().map(order -> {
+
+            List<OrderItem> items =
+                    orderItemRepository.findByOrder_Id(order.getId());
+
+            return new AdminOrderResponse(order, items);
+
+        }).toList();
+    }
+
+    // ==========================================
+    // ADMIN DELIVERY ASSIGNMENT
+    // ==========================================
+
+    @Transactional
+    public AdminOrderResponse assignDeliveryPartner(Long orderId, Long partnerId) {
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found"));
+
+        User partner = userRepository.findById(partnerId)
+                .orElseThrow(() -> new RuntimeException("Delivery partner not found"));
+
+        if (!"DELIVERY_PARTNER".equalsIgnoreCase(partner.getRole())) {
+            throw new RuntimeException("Selected user is not a delivery partner");
+        }
+
+        if ("CANCELLED".equalsIgnoreCase(order.getStatus())
+                || "DELIVERED".equalsIgnoreCase(order.getStatus())) {
+            throw new RuntimeException("Cannot assign a cancelled or delivered order");
+        }
+
+        String currentAssignmentStatus = order.getDeliveryAssignmentStatus();
+
+        if (order.getDeliveryPartner() != null
+                && !"REJECTED".equalsIgnoreCase(currentAssignmentStatus)) {
+
+            throw new RuntimeException(
+                    "Order is already assigned. Reassignment is allowed only after rejection."
+            );
+        }
+
+        order.setDeliveryPartner(partner);
+        order.setDeliveryAssignmentStatus("ASSIGNED");
+
+        Order savedOrder = orderRepository.save(order);
+
+        List<OrderItem> items =
+                orderItemRepository.findByOrder_Id(savedOrder.getId());
+
+        return new AdminOrderResponse(savedOrder, items);
+    }
+
+    // ==========================================
+    // DELIVERY PARTNER OPERATIONS
+    // ==========================================
+
+    @Transactional(readOnly = true)
+    public List<DeliveryOrderResponse> getDeliveryPartnerOrders(String email) {
+
+        User partner = getDeliveryPartner(email);
+
+        List<Order> orders =
+                orderRepository.findByDeliveryPartnerOrderByOrderDateDesc(partner);
+
+        return orders.stream().map(order -> {
+
+            List<OrderItem> items =
+                    orderItemRepository.findByOrder_Id(order.getId());
+
+            return new DeliveryOrderResponse(order, items);
+
+        }).toList();
+    }
+
+    @Transactional
+    public DeliveryOrderResponse acceptDeliveryAssignment(
+            String email,
+            Long orderId) {
+
+        Order order = getAssignedOrder(email, orderId);
+
+        if (!"ASSIGNED".equalsIgnoreCase(order.getDeliveryAssignmentStatus())) {
+            throw new RuntimeException("This assignment cannot be accepted");
+        }
+
+        order.setDeliveryAssignmentStatus("ACCEPTED");
+
+        Order savedOrder = orderRepository.save(order);
+
+        return createDeliveryOrderResponse(savedOrder);
+    }
+
+    @Transactional
+    public DeliveryOrderResponse rejectDeliveryAssignment(
+            String email,
+            Long orderId) {
+
+        Order order = getAssignedOrder(email, orderId);
+
+        if (!"ASSIGNED".equalsIgnoreCase(order.getDeliveryAssignmentStatus())) {
+            throw new RuntimeException("This assignment cannot be rejected");
+        }
+
+        order.setDeliveryAssignmentStatus("REJECTED");
+
+        Order savedOrder = orderRepository.save(order);
+
+        return createDeliveryOrderResponse(savedOrder);
+    }
+
+    // ==========================================
+    // DELIVERY HELPER METHODS
+    // ==========================================
+
+    private User getDeliveryPartner(String email) {
+
+        User partner = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (!"DELIVERY_PARTNER".equalsIgnoreCase(partner.getRole())) {
+            throw new RuntimeException("Access denied. Delivery partner account required.");
+        }
+
+        return partner;
+    }
+
+    private Order getAssignedOrder(String email, Long orderId) {
+
+        User partner = getDeliveryPartner(email);
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found"));
+
+        if (order.getDeliveryPartner() == null
+                || !order.getDeliveryPartner().getId().equals(partner.getId())) {
+
+            throw new RuntimeException(
+                    "You are not authorized to access this delivery assignment"
+            );
+        }
+
+        return order;
+    }
+
+    private DeliveryOrderResponse createDeliveryOrderResponse(Order order) {
+
+        List<OrderItem> items =
+                orderItemRepository.findByOrder_Id(order.getId());
+
+        return new DeliveryOrderResponse(order, items);
+    }
 }

@@ -1,4 +1,3 @@
-
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
@@ -13,17 +12,22 @@ import Checkout from "./pages/Checkout";
 import OrderSuccess from "./pages/OrderSuccess";
 import ProtectedRoute from "./components/ProtectedRoute";
 import MyOrders from "./pages/MyOrders";
+
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminRoute from "./components/AdminRoute";
 import AdminRestaurants from "./pages/AdminRestaurants";
 import AdminFoodItems from "./pages/AdminFoodItems";
-import MyProfile from "./pages/MyProfile";
 import AdminOrders from "./pages/AdminOrders";
+
+import MyProfile from "./pages/MyProfile";
 
 import OwnerRoute from "./components/OwnerRoute";
 import OwnerDashboard from "./pages/OwnerDashboard";
 import MyRestaurants from "./pages/MyRestaurants";
 import OwnerFoodItems from "./pages/OwnerFoodItems";
+
+import DeliveryPartnerRoute from "./components/DeliveryPartnerRoute";
+import DeliveryDashboard from "./pages/DeliveryDashboard";
 
 function App() {
   return (
@@ -138,6 +142,16 @@ function App() {
             <OwnerRoute>
               <OwnerFoodItems />
             </OwnerRoute>
+          }
+        />
+
+        {/* Delivery Partner routes */}
+        <Route
+          path="/delivery/dashboard"
+          element={
+            <DeliveryPartnerRoute>
+              <DeliveryDashboard />
+            </DeliveryPartnerRoute>
           }
         />
       </Routes>
