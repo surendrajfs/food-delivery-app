@@ -20,26 +20,126 @@ import AdminFoodItems from "./pages/AdminFoodItems";
 import MyProfile from "./pages/MyProfile";
 import AdminOrders from "./pages/AdminOrders";
 
+import OwnerRoute from "./components/OwnerRoute";
+import OwnerDashboard from "./pages/OwnerDashboard";
+import MyRestaurants from "./pages/MyRestaurants";
+import OwnerFoodItems from "./pages/OwnerFoodItems";
+
 function App() {
   return (
     <BrowserRouter>
       <Navbar />
 
       <Routes>
+        {/* Public routes */}
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+
         <Route path="/restaurants" element={<Restaurants />} />
-        <Route path="/restaurants/:id" element={<RestaurantDetails />}/>
+
+        <Route
+          path="/restaurants/:id"
+          element={<RestaurantDetails />}
+        />
+
         <Route path="/cart" element={<Cart />} />
-        <Route path="/checkout"  element={<ProtectedRoute><Checkout /></ProtectedRoute>}/>
-        <Route path="/order-success"element={<ProtectedRoute><OrderSuccess /></ProtectedRoute>}/>
+
+        {/* Customer routes */}
+        <Route
+          path="/checkout"
+          element={
+            <ProtectedRoute>
+              <Checkout />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/order-success"
+          element={
+            <ProtectedRoute>
+              <OrderSuccess />
+            </ProtectedRoute>
+          }
+        />
+
         <Route path="/my-orders" element={<MyOrders />} />
-        <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>}/>
-        <Route path="/admin/restaurants" element={<AdminRoute><AdminRestaurants /></AdminRoute>}/>
-        <Route path="/admin/food-items" element={<AdminRoute><AdminFoodItems /></AdminRoute>}/>
-        <Route path="/profile" element={<ProtectedRoute><MyProfile /></ProtectedRoute>}/>
-        <Route path="/admin/orders"element={<AdminRoute><AdminOrders /></AdminRoute>}/>
+
+        {/* Admin routes */}
+        <Route
+          path="/admin/dashboard"
+          element={
+            <AdminRoute>
+              <AdminDashboard />
+            </AdminRoute>
+          }
+        />
+
+        <Route
+          path="/admin/restaurants"
+          element={
+            <AdminRoute>
+              <AdminRestaurants />
+            </AdminRoute>
+          }
+        />
+
+        <Route
+          path="/admin/food-items"
+          element={
+            <AdminRoute>
+              <AdminFoodItems />
+            </AdminRoute>
+          }
+        />
+
+        <Route
+          path="/admin/orders"
+          element={
+            <AdminRoute>
+              <AdminOrders />
+            </AdminRoute>
+          }
+        />
+
+        {/* Shared authenticated routes */}
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <MyProfile />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Restaurant Owner routes */}
+        <Route
+          path="/owner/dashboard"
+          element={
+            <OwnerRoute>
+              <OwnerDashboard />
+            </OwnerRoute>
+          }
+        />
+
+        <Route
+          path="/owner/restaurants"
+          element={
+            <OwnerRoute>
+              <MyRestaurants />
+            </OwnerRoute>
+          }
+        />
+
+        <Route
+          path="/owner/food-items"
+          element={
+            <OwnerRoute>
+              <OwnerFoodItems />
+            </OwnerRoute>
+          }
+        />
       </Routes>
     </BrowserRouter>
   );

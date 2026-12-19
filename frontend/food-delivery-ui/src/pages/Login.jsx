@@ -5,6 +5,46 @@ import { useNavigate, useLocation, Link } from "react-router-dom";
 import api from "../services/api";
 import "./Auth.css";
 
+function getRoleHome(role) {
+  switch (role?.toUpperCase()) {
+    case "ADMIN":
+      return "/admin/dashboard";
+    case "RESTAURANT_OWNER":
+      return "/owner/dashboard";
+    case "CUSTOMER":
+    default:
+      return "/";
+  }
+}
+
+function canAccessPath(role, path) {
+  if (!path || typeof path !== "string" || !path.startsWith("/")) {
+    return false;
+  }
+
+  const normalizedRole = role?.toUpperCase();
+
+  const isAdminPath =
+    path === "/admin" || path.startsWith("/admin/");
+
+  const isOwnerPath =
+    path === "/owner" || path.startsWith("/owner/");
+
+  if (normalizedRole === "ADMIN") {
+    return isAdminPath;
+  }
+
+  if (normalizedRole === "RESTAURANT_OWNER") {
+    return isOwnerPath;
+  }
+
+  if (normalizedRole === "CUSTOMER") {
+    return !isAdminPath && !isOwnerPath;
+  }
+
+  return false;
+}
+
 function Login() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -48,9 +88,14 @@ function Login() {
 
       login(response.data.token, userData);
 
-      navigate(location.state?.from?.pathname || "/", {
-        replace: true,
-      });
+      const roleHome = getRoleHome(userData.role);
+      const requestedPath = location.state?.from?.pathname;
+
+      const destination = canAccessPath(userData.role, requestedPath)
+        ? requestedPath
+        : roleHome;
+
+      navigate(destination, { replace: true });
     } catch (error) {
       const data = error.response?.data;
 

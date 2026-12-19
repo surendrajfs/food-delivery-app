@@ -93,7 +93,7 @@ public class FoodItemService {
 
         User owner = getOwner(ownerEmail);
 
-        Restaurant restaurant = getRestaurantOrThrow(restaurantId);
+         Restaurant restaurant = getRestaurantOrThrow(restaurantId);
 
         verifyOwnership(restaurant, owner);
 
@@ -135,6 +135,24 @@ public class FoodItemService {
         checkBeforeDelete(id);
 
         foodItemRepository.delete(foodItem);
+    }
+    
+ // Owner: Toggle food item availability
+    public FoodItem updateAvailabilityForOwner(
+            Long id,
+            String ownerEmail,
+            boolean available) {
+
+        User owner = getOwner(ownerEmail);
+
+        FoodItem foodItem = getFoodItemOrThrow(id);
+
+        // Verify that this food item belongs to the logged-in owner
+        verifyOwnership(foodItem.getRestaurant(), owner);
+
+        foodItem.setAvailable(available);
+
+        return foodItemRepository.save(foodItem);
     }
 
     // ==============================

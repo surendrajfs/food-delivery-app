@@ -34,8 +34,10 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http)
             throws Exception {
 
-        http.csrf(csrf -> csrf.disable())
+        http
+            .csrf(csrf -> csrf.disable())
 
+            // Enable centralized CORS configuration
             .cors(cors ->
                 cors.configurationSource(corsConfigurationSource())
             )
@@ -49,11 +51,13 @@ public class SecurityConfig {
                 // Allow internal Spring Boot error dispatches
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 
+                // Allow browser CORS preflight requests
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
                 // Public authentication APIs
                 .requestMatchers("/api/auth/**", "/api/test").permitAll()
 
                 // Owner-only restaurant management
-                // Keep these rules before the public GET and admin rules
                 .requestMatchers(
                     "/api/restaurants/owner/**"
                 ).hasRole("RESTAURANT_OWNER")
@@ -147,6 +151,7 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    // Centralized CORS configuration
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
 
@@ -157,7 +162,14 @@ public class SecurityConfig {
         );
 
         configuration.setAllowedMethods(
-            List.of("GET", "POST", "PUT", "DELETE", "OPTIONS")
+            List.of(
+                "GET",
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE",
+                "OPTIONS"
+            )
         );
 
         configuration.setAllowedHeaders(
@@ -165,6 +177,8 @@ public class SecurityConfig {
         );
 
         configuration.setAllowCredentials(true);
+
+        configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source =
             new UrlBasedCorsConfigurationSource();
@@ -174,6 +188,7 @@ public class SecurityConfig {
         return source;
     }
 
+    // Prevent duplicate servlet registration of the JWT filter
     @Bean
     public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(
             JwtAuthenticationFilter filter) {

@@ -18,7 +18,11 @@ function Navbar() {
     0
   );
 
-  const isAdmin = user?.role?.toUpperCase() === "ADMIN";
+  const role = user?.role?.toUpperCase();
+
+  const isAdmin = role === "ADMIN";
+  const isCustomer = role === "CUSTOMER";
+  const isOwner = role === "RESTAURANT_OWNER";
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -39,7 +43,11 @@ function Navbar() {
         <button
           className="navbar-toggle"
           type="button"
-          aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-label={
+            menuOpen
+              ? "Close navigation menu"
+              : "Open navigation menu"
+          }
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen(!menuOpen)}
         >
@@ -47,24 +55,35 @@ function Navbar() {
         </button>
 
         <div className={`nav-links ${menuOpen ? "nav-links-open" : ""}`}>
-          <Link to="/" onClick={closeMenu}>Home</Link>
+          <Link to="/" onClick={closeMenu}>
+            Home
+          </Link>
 
           <Link to="/restaurants" onClick={closeMenu}>
             Restaurants
           </Link>
 
-          {isAuthenticated && !isAdmin && (
+          {/* Customer navigation */}
+          {isAuthenticated && isCustomer && (
             <>
               <Link to="/cart" onClick={closeMenu}>
-                🛒 Cart <span className="navbar-cart-count">{cartCount}</span>
+                🛒 Cart{" "}
+                <span className="navbar-cart-count">
+                  {cartCount}
+                </span>
               </Link>
 
-              <Link to="/profile" onClick={closeMenu}>My Profile</Link>
+              <Link to="/profile" onClick={closeMenu}>
+                My Profile
+              </Link>
 
-              <Link to="/my-orders" onClick={closeMenu}>My Orders</Link>
+              <Link to="/my-orders" onClick={closeMenu}>
+                My Orders
+              </Link>
             </>
           )}
 
+          {/* Admin navigation */}
           {isAuthenticated && isAdmin && (
             <>
               <Link to="/admin/dashboard" onClick={closeMenu}>
@@ -77,6 +96,24 @@ function Navbar() {
             </>
           )}
 
+          {/* Restaurant Owner navigation */}
+          {isAuthenticated && isOwner && (
+            <>
+              <Link to="/owner/dashboard" onClick={closeMenu}>
+                Owner Dashboard
+              </Link>
+
+              <Link to="/owner/restaurants" onClick={closeMenu}>
+                My Restaurants
+              </Link>
+
+              <Link to="/owner/food-items" onClick={closeMenu}>
+                Food Item Management
+              </Link>
+            </>
+          )}
+
+          {/* User authentication */}
           {isAuthenticated ? (
             <div className="navbar-user-area">
               <span className="navbar-user">
@@ -93,7 +130,9 @@ function Navbar() {
             </div>
           ) : (
             <div className="navbar-auth">
-              <Link to="/login" onClick={closeMenu}>Login</Link>
+              <Link to="/login" onClick={closeMenu}>
+                Login
+              </Link>
 
               <Link
                 to="/register"

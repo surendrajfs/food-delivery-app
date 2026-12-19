@@ -92,4 +92,32 @@ public class FoodItemController {
                 authentication.getName());
         return ResponseEntity.noContent().build();
     }
+
+    // Owner: Update food item availability
+    @PatchMapping("/owner/{id}/availability")
+    public ResponseEntity<FoodItem> updateAvailabilityForOwner(
+            @PathVariable Long id,
+            @RequestBody AvailabilityRequest request,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                foodItemService.updateAvailabilityForOwner(
+                        id,
+                        authentication.getName(),
+                        request.isAvailable()));
+    }
+
+    // Request body for availability update
+    public static class AvailabilityRequest {
+
+        private boolean available;
+
+        public boolean isAvailable() {
+            return available;
+        }
+
+        public void setAvailable(boolean available) {
+            this.available = available;
+        }
+    }
 }

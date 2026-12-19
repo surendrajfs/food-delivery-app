@@ -1,16 +1,30 @@
 
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 function AdminRoute({ children }) {
   const { user, isAuthenticated } = useAuth();
+  const location = useLocation();
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: location }}
+      />
+    );
   }
 
   if (user?.role?.toUpperCase() !== "ADMIN") {
-    return <Navigate to="/" replace />;
+    const role = user?.role?.toUpperCase();
+
+    return (
+      <Navigate
+        to={role === "RESTAURANT_OWNER" ? "/owner/dashboard" : "/"}
+        replace
+      />
+    );
   }
 
   return children;
