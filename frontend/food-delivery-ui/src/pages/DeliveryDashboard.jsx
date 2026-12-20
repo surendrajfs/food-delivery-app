@@ -5,7 +5,6 @@ import "./DeliveryDashboard.css";
 
 function getErrorMessage(error) {
   const data = error.response?.data;
-
   if (typeof data === "string") return data;
 
   return (
@@ -19,7 +18,6 @@ function formatDate(dateValue) {
   if (!dateValue) return "Not available";
 
   const date = new Date(dateValue);
-
   if (Number.isNaN(date.getTime())) return dateValue;
 
   return date.toLocaleString();
@@ -27,7 +25,11 @@ function formatDate(dateValue) {
 
 function DeliveryDashboard() {
   const [orders, setOrders] = useState([]);
+  const [profile, setProfile] = useState(null);
+  const [isAvailable, setIsAvailable] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [actionLoading, setActionLoading] = useState(null);
@@ -44,9 +46,56 @@ function DeliveryDashboard() {
     }
   }, []);
 
+  const fetchPartnerDetails = useCallback(async () => {
+    try {
+      setError("");
+
+      const [profileResponse, availabilityResponse] = await Promise.all([
+        api.get("/delivery/profile"),
+        api.get("/delivery/availability"),
+      ]);
+
+      setProfile(profileResponse.data);
+      setIsAvailable(Boolean(availabilityResponse.data.available));
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setProfileLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchOrders();
-  }, [fetchOrders]);
+    fetchPartnerDetails();
+  }, [fetchOrders, fetchPartnerDetails]);
+
+  const handleAvailabilityToggle = async () => {
+    if (isAvailable === null) return;
+
+    const nextAvailability = !isAvailable;
+
+    try {
+      setAvailabilityLoading(true);
+      setError("");
+      setSuccess("");
+
+      const response = await api.put("/delivery/availability", {
+        available: nextAvailability,
+      });
+
+      setIsAvailable(Boolean(response.data.available));
+      setSuccess(
+        response.data.message ||
+          (nextAvailability
+            ? "You are now available for delivery assignments."
+            : "You are now unavailable for delivery assignments.")
+      );
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setAvailabilityLoading(false);
+    }
+  };
 
   const handleAssignmentAction = async (orderId, action) => {
     try {
@@ -83,7 +132,6 @@ function DeliveryDashboard() {
       await api.put(`/delivery/orders/${orderId}/${action}`);
 
       setSuccess(`Order #${orderId}: ${successMessage}`);
-
       await fetchOrders();
     } catch (err) {
       setError(getErrorMessage(err));
@@ -130,10 +178,13 @@ function DeliveryDashboard() {
         <button
           type="button"
           className="delivery-refresh-button"
-          onClick={fetchOrders}
-          disabled={Boolean(actionLoading)}
+          onClick={() => {
+            fetchOrders();
+            fetchPartnerDetails();
+          }}
+          disabled={Boolean(actionLoading) || availabilityLoading}
         >
-          ↻ Refresh Orders
+          ↻ Refresh Dashboard
         </button>
       </section>
 
@@ -151,6 +202,100 @@ function DeliveryDashboard() {
           {success}
         </div>
       )}
+
+      <section className="delivery-account-section">
+        <div className="delivery-section-heading">
+          <h2>My Profile</h2>
+          <p>Your delivery partner account information.</p>
+        </div>
+
+        {profileLoading ? (
+          <div className="delivery-profile-loading">
+            Loading profile...
+          </div>
+        ) : profile ? (
+          <div className="delivery-profile-card">
+            <div className="delivery-profile-avatar">👤</div>
+
+            <div className="delivery-profile-info">
+              <h3>{profile.name || "Delivery Partner"}</h3>
+              <span className="delivery-profile-role">
+                {profile.role || "DELIVERY_PARTNER"}
+              </span>
+
+              <div className="delivery-profile-details">
+                <p>
+                  <strong>Email:</strong>{" "}
+                  {profile.email || "Not available"}
+                </p>
+                <p>
+                  <strong>Phone:</strong>{" "}
+                  {profile.phone || "Not available"}
+                </p>
+                <p>
+                  <strong>Partner ID:</strong>{" "}
+                  {profile.id ?? "Not available"}
+                </p>
+              </div>
+            </div>
+
+            <div className="delivery-availability-panel">
+              <span className="delivery-availability-label">
+                DELIVERY AVAILABILITY
+              </span>
+
+              <div
+                className={`delivery-availability-status ${
+                  isAvailable
+                    ? "is-available"
+                    : isAvailable === false
+                      ? "is-unavailable"
+                      : "is-unknown"
+                }`}
+              >
+                <span className="delivery-availability-dot" />
+                {isAvailable === null
+                  ? "Status unavailable"
+                  : isAvailable
+                    ? "Available"
+                    : "Unavailable"}
+              </div>
+
+              <p>
+                {isAvailable
+                  ? "You can receive new delivery assignments."
+                  : isAvailable === false
+                    ? "You will not receive new delivery assignments."
+                    : "Unable to load your availability."}
+              </p>
+
+              <button
+                type="button"
+                className={`delivery-availability-button ${
+                  isAvailable ? "set-unavailable" : "set-available"
+                }`}
+                onClick={handleAvailabilityToggle}
+                disabled={
+                  availabilityLoading ||
+                  isAvailable === null ||
+                  Boolean(actionLoading)
+                }
+              >
+                {availabilityLoading
+                  ? "Updating..."
+                  : isAvailable
+                    ? "Go Unavailable"
+                    : "Go Available"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="delivery-empty">
+            <h3>Profile could not be loaded</h3>
+            <p>Please refresh the dashboard and try again.</p>
+          </div>
+        )}
+      </section>
 
       <section className="delivery-stats">
         <div className="delivery-stat-card">
@@ -307,9 +452,10 @@ function DeliveryDashboard() {
                             </div>
 
                             <strong>
-                              ₹{Number(
+                              ₹
+                              {Number(
                                 item.subtotal ??
-                                item.price * item.quantity
+                                  item.price * item.quantity
                               ).toFixed(2)}
                             </strong>
                           </div>

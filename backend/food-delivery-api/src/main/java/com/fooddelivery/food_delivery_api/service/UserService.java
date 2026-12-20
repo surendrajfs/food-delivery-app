@@ -1,4 +1,3 @@
-
 package com.fooddelivery.food_delivery_api.service;
 
 import java.util.Optional;
@@ -32,7 +31,10 @@ public class UserService {
         this.jwtService = jwtService;
     }
 
+    // ==========================================
     // CUSTOMER REGISTRATION
+    // ==========================================
+
     public String registerUser(RegisterRequest request) {
 
         if (userRepository.existsByEmail(request.getEmail())) {
@@ -55,7 +57,10 @@ public class UserService {
         return "Registration successful!";
     }
 
+    // ==========================================
     // ADMIN: CREATE RESTAURANT OWNER
+    // ==========================================
+
     public UserProfileResponse createRestaurantOwner(
             RegisterRequest request) {
 
@@ -82,7 +87,10 @@ public class UserService {
         return convertToProfileResponse(savedUser);
     }
 
+    // ==========================================
     // ADMIN: CREATE DELIVERY PARTNER
+    // ==========================================
+
     public UserProfileResponse createDeliveryPartner(
             RegisterRequest request) {
 
@@ -102,35 +110,46 @@ public class UserService {
                 passwordEncoder.encode(request.getPassword()));
         user.setPhone(request.getPhone());
 
-        // Only admin-controlled creation creates delivery partners
         user.setRole("DELIVERY_PARTNER");
+
+        // New delivery partners are available by default.
+        user.setAvailable(true);
 
         User savedUser = userRepository.save(user);
 
         return convertToProfileResponse(savedUser);
     }
 
+    // ==========================================
     // COMMON ACCOUNT VALIDATION
+    // ==========================================
+
     private void validateAccountRequest(RegisterRequest request) {
 
         if (request.getName() == null
                 || request.getName().isBlank()) {
+
             throw new RuntimeException("Name cannot be empty");
         }
 
         if (request.getEmail() == null
                 || request.getEmail().isBlank()) {
+
             throw new RuntimeException("Email cannot be empty");
         }
 
         if (request.getPassword() == null
                 || request.getPassword().length() < 8) {
+
             throw new RuntimeException(
                     "Password must contain at least 8 characters");
         }
     }
 
+    // ==========================================
     // LOGIN USER
+    // ==========================================
+
     public AuthResponse loginUser(LoginRequest request) {
 
         Optional<User> optionalUser =
@@ -163,7 +182,10 @@ public class UserService {
         return response;
     }
 
+    // ==========================================
     // GET LOGGED-IN USER PROFILE
+    // ==========================================
+
     public UserProfileResponse getMyProfile(String email) {
 
         User user = userRepository.findByEmail(email)
@@ -173,7 +195,10 @@ public class UserService {
         return convertToProfileResponse(user);
     }
 
+    // ==========================================
     // UPDATE LOGGED-IN USER PROFILE
+    // ==========================================
+
     public AuthResponse updateMyProfile(
             String currentEmail,
             UpdateProfileRequest request) {
@@ -226,7 +251,57 @@ public class UserService {
         return response;
     }
 
+    // ==========================================
+    // DAY 34: GET DELIVERY PARTNER PROFILE
+    // ==========================================
+
+    public UserProfileResponse getDeliveryPartnerProfile(String email) {
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new RuntimeException("User not found"));
+
+        if (!"DELIVERY_PARTNER".equalsIgnoreCase(user.getRole())) {
+            throw new RuntimeException(
+                    "Delivery partner account required");
+        }
+
+        return convertToProfileResponse(user);
+    }
+
+    // ==========================================
+    // DAY 34: UPDATE DELIVERY PARTNER AVAILABILITY
+    // ==========================================
+
+    public boolean updateDeliveryPartnerAvailability(
+            String email,
+            Boolean available) {
+
+        if (available == null) {
+            throw new RuntimeException(
+                    "Availability value is required");
+        }
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new RuntimeException("User not found"));
+
+        if (!"DELIVERY_PARTNER".equalsIgnoreCase(user.getRole())) {
+            throw new RuntimeException(
+                    "Delivery partner account required");
+        }
+
+        user.setAvailable(available);
+
+        userRepository.save(user);
+
+        return user.isAvailable();
+    }
+
+    // ==========================================
     // CONVERT USER TO PROFILE RESPONSE
+    // ==========================================
+
     private UserProfileResponse convertToProfileResponse(User user) {
 
         return new UserProfileResponse(

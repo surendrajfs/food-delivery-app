@@ -26,6 +26,10 @@ public class User {
 
     private String role;
 
+    // Delivery partner availability
+    @Column(name = "available")
+    private Boolean available = true;
+
     public User() {
     }
 
@@ -75,5 +79,18 @@ public class User {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public Boolean getAvailable() {
+        return available;
+    }
+
+    public boolean isAvailable() {
+        // Existing database records with NULL are treated as available.
+        return available == null || available;
+    }
+
+    public void setAvailable(Boolean available) {
+        this.available = available;
     }
 }

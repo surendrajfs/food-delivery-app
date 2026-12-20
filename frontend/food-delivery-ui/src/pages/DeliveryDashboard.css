@@ -594,3 +594,224 @@
     width: 100%;
   }
 }
+
+/* Delivery Partner Profile & Availability */
+
+.delivery-account-section {
+  margin-bottom: 35px;
+}
+
+.delivery-account-section .delivery-section-heading h2 {
+  margin: 0 0 7px;
+  color: #203c2d;
+  font-size: 25px;
+}
+
+.delivery-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  padding: 28px;
+  border: 1px solid #e4ebe5;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.035);
+}
+
+.delivery-profile-avatar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 75px;
+  height: 75px;
+  border-radius: 50%;
+  background: #eaf5ed;
+  font-size: 35px;
+}
+
+.delivery-profile-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.delivery-profile-info h3 {
+  margin: 0 0 8px;
+  color: #174d32;
+  font-size: 22px;
+}
+
+.delivery-profile-role {
+  display: inline-block;
+  padding: 5px 11px;
+  border-radius: 20px;
+  background: #eaf5ed;
+  color: #217849;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.delivery-profile-details {
+  display: grid;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.delivery-profile-details p {
+  margin: 0;
+  color: #66746a;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.delivery-profile-details strong {
+  color: #34483a;
+}
+
+.delivery-availability-panel {
+  width: 260px;
+  flex-shrink: 0;
+  padding: 20px;
+  border: 1px solid #e6ece7;
+  border-radius: 14px;
+  background: #f8faf8;
+}
+
+.delivery-availability-label {
+  display: block;
+  margin-bottom: 12px;
+  color: #77847b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.delivery-availability-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.delivery-availability-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+.delivery-availability-status.is-available {
+  color: #19713a;
+}
+
+.delivery-availability-status.is-available .delivery-availability-dot {
+  background: #24a148;
+}
+
+.delivery-availability-status.is-unavailable {
+  color: #b42318;
+}
+
+.delivery-availability-status.is-unavailable .delivery-availability-dot {
+  background: #d92d20;
+}
+
+.delivery-availability-status.is-unknown {
+  color: #77847b;
+}
+
+.delivery-availability-status.is-unknown .delivery-availability-dot {
+  background: #98a2b3;
+}
+
+.delivery-availability-panel p {
+  margin: 10px 0 15px;
+  color: #718078;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.delivery-availability-button {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.delivery-availability-button.set-available {
+  background: #217849;
+  color: #ffffff;
+}
+
+.delivery-availability-button.set-available:hover {
+  background: #165b34;
+}
+
+.delivery-availability-button.set-unavailable {
+  background: #fff0f0;
+  color: #b42318;
+}
+
+.delivery-availability-button.set-unavailable:hover {
+  background: #ffdddd;
+}
+
+.delivery-availability-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.delivery-profile-loading {
+  padding: 30px;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #174d32;
+  text-align: center;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .delivery-profile-card {
+    flex-wrap: wrap;
+  }
+
+  .delivery-availability-panel {
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .delivery-profile-card {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 20px;
+  }
+
+  .delivery-profile-avatar {
+    width: 65px;
+    height: 65px;
+  }
+
+  .delivery-profile-info {
+    width: 100%;
+  }
+
+  .delivery-profile-info h3 {
+    font-size: 20px;
+  }
+
+  .delivery-availability-panel {
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  .delivery-account-section .delivery-section-heading h2 {
+    font-size: 22px;
+  }
+}

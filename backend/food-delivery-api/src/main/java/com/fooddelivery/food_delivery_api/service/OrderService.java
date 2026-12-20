@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fooddelivery.food_delivery_api.dto.AdminOrderResponse;
+import com.fooddelivery.food_delivery_api.dto.AvailabilityResponse;
 import com.fooddelivery.food_delivery_api.dto.DeliveryOrderResponse;
 import com.fooddelivery.food_delivery_api.dto.OrderDetailsResponse;
 
@@ -68,11 +69,13 @@ public class OrderService {
             FoodItem food = cartItem.getFoodItem();
 
             if (!food.isAvailable()) {
-                throw new RuntimeException(food.getName() + " is currently unavailable");
+                throw new RuntimeException(
+                        food.getName() + " is currently unavailable");
             }
 
             if (cartItem.getQuantity() <= 0 || food.getPrice() < 0) {
-                throw new RuntimeException("Invalid food quantity or price");
+                throw new RuntimeException(
+                        "Invalid food quantity or price");
             }
 
             totalAmount += food.getPrice() * cartItem.getQuantity();
@@ -116,7 +119,9 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public OrderDetailsResponse getOrderDetails(String email, Long orderId) {
+    public OrderDetailsResponse getOrderDetails(
+            String email,
+            Long orderId) {
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
@@ -125,10 +130,12 @@ public class OrderService {
                 .orElseThrow(() -> new RuntimeException("Order not found"));
 
         if (!order.getUser().getId().equals(user.getId())) {
-            throw new RuntimeException("You are not authorized to view this order");
+            throw new RuntimeException(
+                    "You are not authorized to view this order");
         }
 
-        List<OrderItem> items = orderItemRepository.findByOrder_Id(orderId);
+        List<OrderItem> items =
+                orderItemRepository.findByOrder_Id(orderId);
 
         return new OrderDetailsResponse(order, items);
     }
@@ -170,7 +177,8 @@ public class OrderService {
     @Transactional(readOnly = true)
     public List<AdminOrderResponse> getAllOrdersForAdmin() {
 
-        List<Order> orders = orderRepository.findAllByOrderByOrderDateDesc();
+        List<Order> orders =
+                orderRepository.findAllByOrderByOrderDateDesc();
 
         return orders.stream().map(order -> {
 
@@ -187,24 +195,37 @@ public class OrderService {
     // ==========================================
 
     @Transactional
-    public AdminOrderResponse assignDeliveryPartner(Long orderId, Long partnerId) {
+    public AdminOrderResponse assignDeliveryPartner(
+            Long orderId,
+            Long partnerId) {
 
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found"));
 
         User partner = userRepository.findById(partnerId)
-                .orElseThrow(() -> new RuntimeException("Delivery partner not found"));
+                .orElseThrow(() ->
+                        new RuntimeException("Delivery partner not found"));
 
         if (!"DELIVERY_PARTNER".equalsIgnoreCase(partner.getRole())) {
-            throw new RuntimeException("Selected user is not a delivery partner");
+            throw new RuntimeException(
+                    "Selected user is not a delivery partner");
+        }
+
+        // DAY 34: Prevent assignment to unavailable partners.
+        if (!partner.isAvailable()) {
+            throw new RuntimeException(
+                    "Selected delivery partner is currently unavailable");
         }
 
         if ("CANCELLED".equalsIgnoreCase(order.getStatus())
                 || "DELIVERED".equalsIgnoreCase(order.getStatus())) {
-            throw new RuntimeException("Cannot assign a cancelled or delivered order");
+
+            throw new RuntimeException(
+                    "Cannot assign a cancelled or delivered order");
         }
 
-        String currentAssignmentStatus = order.getDeliveryAssignmentStatus();
+        String currentAssignmentStatus =
+                order.getDeliveryAssignmentStatus();
 
         if (order.getDeliveryPartner() != null
                 && !"REJECTED".equalsIgnoreCase(currentAssignmentStatus)) {
@@ -230,12 +251,14 @@ public class OrderService {
     // ==========================================
 
     @Transactional(readOnly = true)
-    public List<DeliveryOrderResponse> getDeliveryPartnerOrders(String email) {
+    public List<DeliveryOrderResponse> getDeliveryPartnerOrders(
+            String email) {
 
         User partner = getDeliveryPartner(email);
 
         List<Order> orders =
-                orderRepository.findByDeliveryPartnerOrderByOrderDateDesc(partner);
+                orderRepository.findByDeliveryPartnerOrderByOrderDateDesc(
+                        partner);
 
         return orders.stream().map(order -> {
 
@@ -247,6 +270,29 @@ public class OrderService {
         }).toList();
     }
 
+    // ==========================================
+    // DAY 34: GET DELIVERY PARTNER AVAILABILITY
+    // ==========================================
+
+    @Transactional(readOnly = true)
+    public AvailabilityResponse getDeliveryPartnerAvailability(
+            String email) {
+
+        User partner = getDeliveryPartner(email);
+
+        boolean available = partner.isAvailable();
+
+        String message = available
+                ? "You are available for delivery assignments"
+                : "You are unavailable for delivery assignments";
+
+        return new AvailabilityResponse(available, message);
+    }
+
+    // ==========================================
+    // ACCEPT DELIVERY ASSIGNMENT
+    // ==========================================
+
     @Transactional
     public DeliveryOrderResponse acceptDeliveryAssignment(
             String email,
@@ -254,13 +300,18 @@ public class OrderService {
 
         Order order = getAssignedOrder(email, orderId);
 
-        if (!"ASSIGNED".equalsIgnoreCase(order.getDeliveryAssignmentStatus())) {
-            throw new RuntimeException("This assignment cannot be accepted");
+        if (!"ASSIGNED".equalsIgnoreCase(
+                order.getDeliveryAssignmentStatus())) {
+
+            throw new RuntimeException(
+                    "This assignment cannot be accepted");
         }
 
         if ("CANCELLED".equalsIgnoreCase(order.getStatus())
                 || "DELIVERED".equalsIgnoreCase(order.getStatus())) {
-            throw new RuntimeException("This order cannot be accepted");
+
+            throw new RuntimeException(
+                    "This order cannot be accepted");
         }
 
         order.setDeliveryAssignmentStatus("ACCEPTED");
@@ -270,6 +321,10 @@ public class OrderService {
         return createDeliveryOrderResponse(savedOrder);
     }
 
+    // ==========================================
+    // REJECT DELIVERY ASSIGNMENT
+    // ==========================================
+
     @Transactional
     public DeliveryOrderResponse rejectDeliveryAssignment(
             String email,
@@ -277,8 +332,11 @@ public class OrderService {
 
         Order order = getAssignedOrder(email, orderId);
 
-        if (!"ASSIGNED".equalsIgnoreCase(order.getDeliveryAssignmentStatus())) {
-            throw new RuntimeException("This assignment cannot be rejected");
+        if (!"ASSIGNED".equalsIgnoreCase(
+                order.getDeliveryAssignmentStatus())) {
+
+            throw new RuntimeException(
+                    "This assignment cannot be rejected");
         }
 
         order.setDeliveryAssignmentStatus("REJECTED");
@@ -339,7 +397,9 @@ public class OrderService {
 
         Order order = getAssignedOrder(email, orderId);
 
-        if (!"ACCEPTED".equalsIgnoreCase(order.getDeliveryAssignmentStatus())) {
+        if (!"ACCEPTED".equalsIgnoreCase(
+                order.getDeliveryAssignmentStatus())) {
+
             throw new RuntimeException(
                     "You must accept the delivery assignment before updating its status"
             );
@@ -349,23 +409,21 @@ public class OrderService {
 
         if ("CANCELLED".equalsIgnoreCase(currentStatus)) {
             throw new RuntimeException(
-                    "Cannot update a cancelled order"
-            );
+                    "Cannot update a cancelled order");
         }
 
         if ("DELIVERED".equalsIgnoreCase(currentStatus)) {
             throw new RuntimeException(
-                    "This order has already been delivered"
-            );
+                    "This order has already been delivered");
         }
 
         if (requiredCurrentStatus == null) {
 
             if ("PICKED_UP".equalsIgnoreCase(currentStatus)
                     || "OUT_FOR_DELIVERY".equalsIgnoreCase(currentStatus)) {
+
                 throw new RuntimeException(
-                        "This order has already been picked up"
-                );
+                        "This order has already been picked up");
             }
 
         } else if (!requiredCurrentStatus.equalsIgnoreCase(currentStatus)) {
@@ -395,7 +453,8 @@ public class OrderService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (!"DELIVERY_PARTNER".equalsIgnoreCase(partner.getRole())) {
-            throw new RuntimeException("Access denied. Delivery partner account required.");
+            throw new RuntimeException(
+                    "Access denied. Delivery partner account required.");
         }
 
         return partner;
@@ -409,7 +468,8 @@ public class OrderService {
                 .orElseThrow(() -> new RuntimeException("Order not found"));
 
         if (order.getDeliveryPartner() == null
-                || !order.getDeliveryPartner().getId().equals(partner.getId())) {
+                || !order.getDeliveryPartner().getId().equals(
+                        partner.getId())) {
 
             throw new RuntimeException(
                     "You are not authorized to access this delivery assignment"
