@@ -5,6 +5,24 @@ import { useNavigate, Link } from "react-router-dom";
 import api from "../services/api";
 import "./Checkout.css";
 
+const loadRazorpayScript = () => {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+
+    document.body.appendChild(script);
+  });
+};
+
 function Checkout() {
   const {
     cartItems,
@@ -20,6 +38,130 @@ function Checkout() {
   const [paymentMethod, setPaymentMethod] = useState("COD");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const finishOrder = async (savedOrder) => {
+    const order = {
+      orderId: savedOrder.id ?? savedOrder.orderId,
+      status: savedOrder.status,
+      totalAmount: savedOrder.totalAmount ?? totalAmount,
+      address: savedOrder.deliveryAddress ?? address.trim(),
+      phone,
+      paymentMethod,
+      orderDate: savedOrder.orderDate ?? new Date().toLocaleString(),
+      items: cartItems
+    };
+
+    clearLocalCart();
+    await refreshCart();
+
+    navigate("/order-success", {
+      replace: true,
+      state: { order }
+    });
+  };
+
+  const handleCashOnDelivery = async () => {
+    const response = await api.post("/orders/place", {
+      deliveryAddress: address.trim()
+    });
+
+    await finishOrder(response.data);
+  };
+
+  const handleOnlinePayment = async () => {
+    const scriptLoaded = await loadRazorpayScript();
+
+    if (!scriptLoaded) {
+      throw new Error(
+        "Unable to load Razorpay Checkout. Please check your internet connection."
+      );
+    }
+
+    // The backend calculates the amount from the database cart.
+    const createResponse = await api.post("/payments/create-order", {
+      deliveryAddress: address.trim()
+    });
+
+    const paymentData = createResponse.data;
+
+    if (!paymentData?.razorpayOrderId || !paymentData?.keyId) {
+      throw new Error("Unable to initialize online payment.");
+    }
+
+    const verificationResult = await new Promise((resolve, reject) => {
+      const checkout = new window.Razorpay({
+        key: paymentData.keyId,
+        amount: paymentData.amount,
+        currency: paymentData.currency,
+        name: "FoodieExpress",
+        description: "Food order payment",
+        order_id: paymentData.razorpayOrderId,
+
+        prefill: {
+          name: paymentData.customerName || "",
+          email: paymentData.customerEmail || "",
+          contact: phone
+        },
+
+        notes: {
+          deliveryAddress: address.trim()
+        },
+
+        theme: {
+          color: "#16834a"
+        },
+
+        handler: async (razorpayResponse) => {
+          try {
+            // The backend verifies the signature and confirms that
+            // Razorpay has captured the payment before placing the order.
+            const verifyResponse = await api.post("/payments/verify", {
+              razorpayOrderId: razorpayResponse.razorpay_order_id,
+              razorpayPaymentId: razorpayResponse.razorpay_payment_id,
+              razorpaySignature: razorpayResponse.razorpay_signature
+            });
+
+            if (
+              !verifyResponse.data?.verified ||
+              !verifyResponse.data?.order
+            ) {
+              reject(new Error("Payment verification was unsuccessful."));
+              return;
+            }
+
+            resolve(verifyResponse.data.order);
+          } catch (err) {
+            reject(err);
+          }
+        },
+
+        modal: {
+          ondismiss: () => {
+            resolve(null);
+          }
+        }
+      });
+
+      checkout.on("payment.failed", (response) => {
+        const description =
+          response.error?.description ||
+          "Online payment failed. Please try again.";
+
+        reject(new Error(description));
+      });
+
+      checkout.open();
+    });
+
+    if (!verificationResult) {
+      setError(
+        "Payment was not completed. Your cart is still available."
+      );
+      return;
+    }
+
+    await finishOrder(verificationResult);
+  };
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
@@ -39,50 +181,23 @@ function Checkout() {
       return;
     }
 
-    if (paymentMethod !== "COD") {
-      setError("Online payment is not available yet. Please select Cash on Delivery.");
-      return;
-    }
-
     try {
       setLoading(true);
       setError("");
 
-      const response = await api.post("/orders/place", {
-        deliveryAddress: address.trim()
-      });
-
-      const savedOrder = response.data;
-
-      const order = {
-        orderId: savedOrder.id ?? savedOrder.orderId,
-        status: savedOrder.status,
-        totalAmount: savedOrder.totalAmount ?? totalAmount,
-        address: savedOrder.deliveryAddress ?? address.trim(),
-        phone,
-        paymentMethod,
-        orderDate: savedOrder.orderDate ?? new Date().toLocaleString(),
-        items: cartItems
-      };
-
-      // Backend has placed the order and cleared its cart.
-      clearLocalCart();
-
-      // Synchronize frontend cart with backend.
-      await refreshCart();
-
-      navigate("/order-success", {
-        replace: true,
-        state: { order }
-      });
+      if (paymentMethod === "COD") {
+        await handleCashOnDelivery();
+      } else {
+        await handleOnlinePayment();
+      }
     } catch (err) {
-      console.error("Order placement failed:", err);
+      console.error("Checkout failed:", err);
 
       const message =
         err.response?.data?.message ||
         err.response?.data?.error ||
         err.message ||
-        "Unable to place your order. Please try again.";
+        "Unable to complete checkout. Please try again.";
 
       setError(message);
     } finally {
@@ -132,7 +247,9 @@ function Checkout() {
             )}
 
             <div className="checkout-field">
-              <label htmlFor="delivery-address">Delivery Address</label>
+              <label htmlFor="delivery-address">
+                Delivery Address
+              </label>
               <textarea
                 id="delivery-address"
                 name="deliveryAddress"
@@ -158,7 +275,9 @@ function Checkout() {
                 inputMode="numeric"
                 value={phone}
                 onChange={(e) => {
-                  setPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
+                  setPhone(
+                    e.target.value.replace(/\D/g, "").slice(0, 10)
+                  );
                   setError("");
                 }}
                 placeholder="10-digit mobile number"
@@ -181,7 +300,11 @@ function Checkout() {
               </div>
             </div>
 
-            <label className={`checkout-payment-option ${paymentMethod === "COD" ? "selected" : ""}`}>
+            <label
+              className={`checkout-payment-option ${
+                paymentMethod === "COD" ? "selected" : ""
+              }`}
+            >
               <input
                 type="radio"
                 name="payment"
@@ -193,19 +316,26 @@ function Checkout() {
                 }}
                 disabled={loading}
               />
+
               <span className="checkout-payment-icon" aria-hidden="true">
                 💵
               </span>
+
               <span className="checkout-payment-copy">
                 <strong>Cash on Delivery</strong>
                 <small>Pay when your order arrives.</small>
               </span>
+
               <span className="checkout-payment-check" aria-hidden="true">
                 ✓
               </span>
             </label>
 
-            <label className={`checkout-payment-option ${paymentMethod === "ONLINE" ? "selected" : ""}`}>
+            <label
+              className={`checkout-payment-option ${
+                paymentMethod === "ONLINE" ? "selected" : ""
+              }`}
+            >
               <input
                 type="radio"
                 name="payment"
@@ -217,14 +347,21 @@ function Checkout() {
                 }}
                 disabled={loading}
               />
+
               <span className="checkout-payment-icon" aria-hidden="true">
                 💳
               </span>
+
               <span className="checkout-payment-copy">
                 <strong>Online Payment</strong>
-                <small>Online payments are coming soon.</small>
+                <small>
+                  Secure payment using Razorpay.
+                </small>
               </span>
-              <span className="checkout-coming-soon">Coming soon</span>
+
+              <span className="checkout-payment-check" aria-hidden="true">
+                ✓
+              </span>
             </label>
           </section>
 
@@ -236,18 +373,22 @@ function Checkout() {
             {loading ? (
               <>
                 <span className="checkout-spinner" aria-hidden="true" />
-                Placing Your Order...
+                {paymentMethod === "ONLINE"
+                  ? "Processing Payment..."
+                  : "Placing Your Order..."}
               </>
             ) : (
               <>
-                Place Order
+                {paymentMethod === "ONLINE"
+                  ? "Pay Securely"
+                  : "Place Order"}
                 <span aria-hidden="true">→</span>
               </>
             )}
           </button>
 
           <p className="checkout-secure-note">
-            🔒 Your order details are securely submitted.
+            🔒 Your payment is securely processed by Razorpay.
           </p>
         </form>
 
@@ -257,8 +398,12 @@ function Checkout() {
               <span className="checkout-eyebrow">Your selection</span>
               <h2>Order Summary</h2>
             </div>
+
             <span className="checkout-item-count">
-              {cartItems.reduce((count, item) => count + item.quantity, 0)} items
+              {cartItems.reduce(
+                (count, item) => count + item.quantity,
+                0
+              )} items
             </span>
           </div>
 
@@ -309,7 +454,9 @@ function Checkout() {
 
           <div className="checkout-summary-note">
             <span aria-hidden="true">🌿</span>
-            <p>Fresh food, carefully prepared and delivered to your door.</p>
+            <p>
+              Fresh food, carefully prepared and delivered to your door.
+            </p>
           </div>
         </aside>
       </div>
