@@ -640,3 +640,164 @@
     flex-direction: column;
   }
 }
+
+/* DELIVERY PARTNER ASSIGNMENT */
+
+.admin-order-assignment {
+  padding: 20px 21px;
+  border-top: 1px solid #eee8df;
+  background: #fff;
+}
+
+.admin-assignment-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 14px;
+}
+
+.admin-assignment-heading h4 {
+  margin: 0 0 6px;
+  color: #173f35;
+  font-size: 15px;
+}
+
+.admin-assignment-heading p {
+  margin: 0;
+  color: #737b80;
+  font-size: 12px;
+}
+
+.assignment-status {
+  display: inline-flex;
+  padding: 7px 11px;
+  border-radius: 20px;
+  background: #edf0ed;
+  color: #59645d;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.assignment-status.not_assigned {
+  background: #fff2df;
+  color: #956017;
+}
+
+.assignment-status.pending {
+  background: #e7f0ff;
+  color: #28599b;
+}
+
+.assignment-status.accepted {
+  background: #e6f5eb;
+  color: #187443;
+}
+
+.assignment-status.rejected {
+  background: #fff0ef;
+  color: #b33a35;
+}
+
+.admin-assigned-partner {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: #f4f8f5;
+  color: #173f35;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.admin-assigned-partner span {
+  color: #737b80;
+  font-size: 12px;
+}
+
+.admin-assignment-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-assignment-controls select {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid #dedbd4;
+  border-radius: 8px;
+  background: #fff;
+  color: #292f36;
+  font: inherit;
+  font-size: 13px;
+}
+
+.admin-assignment-controls select:focus {
+  outline: none;
+  border-color: #248a57;
+  box-shadow: 0 0 0 3px rgba(36, 138, 87, 0.1);
+}
+
+.admin-assign-button {
+  min-height: 44px;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #173f35;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.admin-assign-button:hover:not(:disabled) {
+  background: #248a57;
+}
+
+.admin-assign-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-assignment-note {
+  margin: 12px 0 0;
+  color: #187443;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-assignment-note.rejected {
+  color: #b33a35;
+}
+
+.order-status.picked_up {
+  background: #e7f0fa;
+  color: #245b85;
+}
+
+@media (max-width: 700px) {
+  .admin-order-assignment {
+    padding: 18px 16px;
+  }
+
+  .admin-assignment-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-assignment-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-assignment-controls select,
+  .admin-assign-button {
+    width: 100%;
+  }
+}

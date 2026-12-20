@@ -612,3 +612,39 @@
     height: 24px;
   }
 }
+
+/* Updated delivery tracking statuses */
+
+.order-status.picked_up {
+  background: #e7f0fa;
+  color: #245b85;
+}
+
+.order-status.out_for_delivery {
+  background: #fff0dc;
+  color: #a45d12;
+}
+
+.tracking-delivered-message {
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: #e5f4e9;
+  color: #248a57;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.tracking-step span {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 650px) {
+  .order-tracking {
+    overflow-x: auto;
+  }
+
+  .tracking-steps {
+    min-width: 430px;
+  }
+}

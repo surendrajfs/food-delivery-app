@@ -8,6 +8,7 @@ const orderSteps = [
   "PENDING",
   "CONFIRMED",
   "PREPARING",
+  "PICKED_UP",
   "OUT_FOR_DELIVERY",
   "DELIVERED",
 ];
@@ -44,14 +45,16 @@ function OrderTracking({ status }) {
 
       <div className="tracking-steps">
         {orderSteps.map((step, index) => {
-          const completed = currentIndex >= 0 && index <= currentIndex;
+          const completed =
+            currentIndex >= 0 && index <= currentIndex;
+
           const active = index === currentIndex;
 
           return (
             <div
-              className={`tracking-step ${completed ? "completed" : ""} ${
-                active ? "active" : ""
-              }`}
+              className={`tracking-step ${
+                completed ? "completed" : ""
+              } ${active ? "active" : ""}`}
               key={step}
             >
               <div className="tracking-indicator">
@@ -67,6 +70,12 @@ function OrderTracking({ status }) {
       {currentIndex === -1 && (
         <p className="tracking-unknown">
           Current status: {formatStatus(currentStatus)}
+        </p>
+      )}
+
+      {currentStatus === "DELIVERED" && (
+        <p className="tracking-delivered-message">
+          Your order has been delivered. Enjoy your meal!
         </p>
       )}
     </div>
@@ -193,7 +202,9 @@ function MyOrders() {
             <article className="order-card" key={order.id}>
               <div className="order-header">
                 <div>
-                  <span className="order-reference">ORDER REFERENCE</span>
+                  <span className="order-reference">
+                    ORDER REFERENCE
+                  </span>
                   <h2>Order #{order.id}</h2>
                 </div>
 
@@ -266,7 +277,9 @@ function MyOrders() {
         <section className="order-details-card">
           <div className="order-details-heading">
             <div>
-              <span className="orders-eyebrow">Your order breakdown</span>
+              <span className="orders-eyebrow">
+                Your order breakdown
+              </span>
               <h2>Order #{selectedOrder.id} Details</h2>
             </div>
 

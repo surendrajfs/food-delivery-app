@@ -258,6 +258,11 @@ public class OrderService {
             throw new RuntimeException("This assignment cannot be accepted");
         }
 
+        if ("CANCELLED".equalsIgnoreCase(order.getStatus())
+                || "DELIVERED".equalsIgnoreCase(order.getStatus())) {
+            throw new RuntimeException("This order cannot be accepted");
+        }
+
         order.setDeliveryAssignmentStatus("ACCEPTED");
 
         Order savedOrder = orderRepository.save(order);
@@ -277,6 +282,103 @@ public class OrderService {
         }
 
         order.setDeliveryAssignmentStatus("REJECTED");
+
+        Order savedOrder = orderRepository.save(order);
+
+        return createDeliveryOrderResponse(savedOrder);
+    }
+
+    // ==========================================
+    // DELIVERY STATUS UPDATES - DAY 33
+    // ==========================================
+
+    @Transactional
+    public DeliveryOrderResponse markOrderPickedUp(
+            String email,
+            Long orderId) {
+
+        return updateDeliveryStatus(
+                email,
+                orderId,
+                "PICKED_UP",
+                null
+        );
+    }
+
+    @Transactional
+    public DeliveryOrderResponse markOrderOutForDelivery(
+            String email,
+            Long orderId) {
+
+        return updateDeliveryStatus(
+                email,
+                orderId,
+                "OUT_FOR_DELIVERY",
+                "PICKED_UP"
+        );
+    }
+
+    @Transactional
+    public DeliveryOrderResponse markOrderDelivered(
+            String email,
+            Long orderId) {
+
+        return updateDeliveryStatus(
+                email,
+                orderId,
+                "DELIVERED",
+                "OUT_FOR_DELIVERY"
+        );
+    }
+
+    private DeliveryOrderResponse updateDeliveryStatus(
+            String email,
+            Long orderId,
+            String newStatus,
+            String requiredCurrentStatus) {
+
+        Order order = getAssignedOrder(email, orderId);
+
+        if (!"ACCEPTED".equalsIgnoreCase(order.getDeliveryAssignmentStatus())) {
+            throw new RuntimeException(
+                    "You must accept the delivery assignment before updating its status"
+            );
+        }
+
+        String currentStatus = order.getStatus();
+
+        if ("CANCELLED".equalsIgnoreCase(currentStatus)) {
+            throw new RuntimeException(
+                    "Cannot update a cancelled order"
+            );
+        }
+
+        if ("DELIVERED".equalsIgnoreCase(currentStatus)) {
+            throw new RuntimeException(
+                    "This order has already been delivered"
+            );
+        }
+
+        if (requiredCurrentStatus == null) {
+
+            if ("PICKED_UP".equalsIgnoreCase(currentStatus)
+                    || "OUT_FOR_DELIVERY".equalsIgnoreCase(currentStatus)) {
+                throw new RuntimeException(
+                        "This order has already been picked up"
+                );
+            }
+
+        } else if (!requiredCurrentStatus.equalsIgnoreCase(currentStatus)) {
+
+            throw new RuntimeException(
+                    "Invalid delivery status transition. Current status: "
+                            + currentStatus
+                            + ", required status: "
+                            + requiredCurrentStatus
+            );
+        }
+
+        order.setStatus(newStatus);
 
         Order savedOrder = orderRepository.save(order);
 

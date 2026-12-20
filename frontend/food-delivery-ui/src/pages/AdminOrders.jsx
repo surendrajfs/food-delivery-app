@@ -8,12 +8,13 @@ const statuses = [
   "PENDING",
   "CONFIRMED",
   "PREPARING",
+  "PICKED_UP",
   "OUT_FOR_DELIVERY",
   "DELIVERED",
   "CANCELLED",
 ];
 
-const formatStatus = (status) =>
+const formatStatus = (status = "") =>
   status.replaceAll("_", " ");
 
 const formatDate = (date) => {
@@ -29,15 +30,26 @@ const formatDate = (date) => {
 const formatPrice = (amount) =>
   `₹${Number(amount || 0).toFixed(2)}`;
 
+// Correct backend property name
+const getAssignmentStatus = (order) =>
+  order.deliveryAssignmentStatus || "NOT_ASSIGNED";
+
 function AdminOrders() {
   const [orders, setOrders] = useState([]);
+  const [deliveryPartners, setDeliveryPartners] = useState([]);
+  const [selectedPartnerIds, setSelectedPartnerIds] = useState({});
+
   const [filter, setFilter] = useState("ALL");
   const [search, setSearch] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
   const [updatingId, setUpdatingId] = useState(null);
+  const [assigningId, setAssigningId] = useState(null);
 
   const fetchOrders = async (showRefresh = false) => {
     try {
@@ -50,12 +62,35 @@ function AdminOrders() {
       setError("");
       setSuccess("");
 
-      const response = await api.get("/admin/orders");
-      setOrders(response.data);
+      const [ordersResponse, partnersResponse] = await Promise.all([
+        api.get("/admin/orders"),
+        api.get("/admin/orders/delivery-partners"),
+      ]);
+
+      const fetchedOrders = ordersResponse.data || [];
+      const fetchedPartners = partnersResponse.data || [];
+
+      setOrders(fetchedOrders);
+      setDeliveryPartners(fetchedPartners);
+
+      // Keep selected partner IDs synchronized with backend data.
+      setSelectedPartnerIds((previous) => {
+        const updated = { ...previous };
+
+        fetchedOrders.forEach((order) => {
+          if (order.deliveryPartnerId) {
+            updated[order.id] = String(order.deliveryPartnerId);
+          } else if (updated[order.id] === undefined) {
+            updated[order.id] = "";
+          }
+        });
+
+        return updated;
+      });
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Failed to load orders. Please try again."
+          "Failed to load orders or delivery partners. Please try again."
       );
     } finally {
       setLoading(false);
@@ -85,7 +120,9 @@ function AdminOrders() {
         )
       );
 
-      setSuccess(`Order #${orderId} updated to ${formatStatus(newStatus)}.`);
+      setSuccess(
+        `Order #${orderId} updated to ${formatStatus(newStatus)}.`
+      );
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -93,6 +130,52 @@ function AdminOrders() {
       );
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const assignDeliveryPartner = async (order) => {
+    const partnerId = selectedPartnerIds[order.id];
+
+    if (!partnerId) {
+      setError("Please select a delivery partner first.");
+      return;
+    }
+
+    try {
+      setAssigningId(order.id);
+      setError("");
+      setSuccess("");
+
+      const response = await api.put(
+        `/admin/orders/${order.id}/assign`,
+        {
+          deliveryPartnerId: Number(partnerId),
+        }
+      );
+
+      const updatedOrder = response.data;
+
+      setOrders((previousOrders) =>
+        previousOrders.map((item) =>
+          item.id === order.id ? updatedOrder : item
+        )
+      );
+
+      setSelectedPartnerIds((previous) => ({
+        ...previous,
+        [order.id]: String(updatedOrder.deliveryPartnerId || partnerId),
+      }));
+
+      setSuccess(
+        `Delivery partner assigned successfully to Order #${order.id}.`
+      );
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Failed to assign delivery partner. Please try again."
+      );
+    } finally {
+      setAssigningId(null);
     }
   };
 
@@ -107,7 +190,8 @@ function AdminOrders() {
         !searchText ||
         String(order.id).includes(searchText) ||
         (order.customerName || "").toLowerCase().includes(searchText) ||
-        (order.customerEmail || "").toLowerCase().includes(searchText);
+        (order.customerEmail || "").toLowerCase().includes(searchText) ||
+        (order.deliveryPartnerName || "").toLowerCase().includes(searchText);
 
       return matchesStatus && matchesSearch;
     });
@@ -120,6 +204,7 @@ function AdminOrders() {
   const preparingCount = orders.filter(
     (order) =>
       order.status === "PREPARING" ||
+      order.status === "PICKED_UP" ||
       order.status === "OUT_FOR_DELIVERY"
   ).length;
 
@@ -155,7 +240,7 @@ function AdminOrders() {
       </header>
 
       {error && (
-        <div className="admin-orders-alert error">
+        <div className="admin-orders-alert error" role="alert">
           <span>{error}</span>
           <button onClick={() => setError("")} aria-label="Dismiss error">
             ×
@@ -164,7 +249,7 @@ function AdminOrders() {
       )}
 
       {success && (
-        <div className="admin-orders-alert success">
+        <div className="admin-orders-alert success" role="status">
           <span>{success}</span>
           <button onClick={() => setSuccess("")} aria-label="Dismiss message">
             ×
@@ -210,7 +295,9 @@ function AdminOrders() {
         <div className="admin-orders-section-heading">
           <div>
             <h2>Customer Orders</h2>
-            <p>Review orders and update their current status.</p>
+            <p>
+              Review orders, update statuses and assign delivery partners.
+            </p>
           </div>
 
           <button
@@ -228,7 +315,7 @@ function AdminOrders() {
             <span>⌕</span>
             <input
               type="search"
-              placeholder="Search order ID, customer name or email..."
+              placeholder="Search order ID, customer or partner..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               aria-label="Search orders"
@@ -279,103 +366,212 @@ function AdminOrders() {
           </div>
         ) : (
           <div className="admin-orders-list">
-            {filteredOrders.map((order) => (
-              <article className="admin-order-card" key={order.id}>
-                <div className="admin-order-header">
-                  <div>
-                    <span className="admin-order-number">
-                      ORDER #{order.id}
-                    </span>
-                    <p className="admin-order-date">
-                      {formatDate(order.orderDate)}
-                    </p>
-                  </div>
+            {filteredOrders.map((order) => {
+              const assignmentStatus = getAssignmentStatus(order);
+              const isAssigned = Boolean(order.deliveryPartnerId);
 
-                  <span
-                    className={`order-status ${order.status.toLowerCase()}`}
-                  >
-                    {formatStatus(order.status)}
-                  </span>
-                </div>
+              const canAssign =
+                !["ACCEPTED", "PENDING"].includes(assignmentStatus) &&
+                order.status !== "CANCELLED" &&
+                order.status !== "DELIVERED";
 
-                <div className="admin-order-details-grid">
-                  <section className="admin-order-customer">
-                    <h4>Customer Details</h4>
-
-                    <p>
-                      <strong>👤 Name</strong>
-                      <span>{order.customerName || "Not provided"}</span>
-                    </p>
-
-                    <p>
-                      <strong>✉ Email</strong>
-                      <span>{order.customerEmail || "Not provided"}</span>
-                    </p>
-
-                    <p>
-                      <strong>☎ Phone</strong>
-                      <span>{order.customerPhone || "Not provided"}</span>
-                    </p>
-
-                    <p>
-                      <strong>📍 Address</strong>
-                      <span>{order.deliveryAddress || "Not provided"}</span>
-                    </p>
-                  </section>
-
-                  <section className="admin-order-items">
-                    <h4>Ordered Items</h4>
-
-                    {order.items?.map((item) => (
-                      <div className="admin-order-item" key={item.id}>
-                        <span>
-                          <strong>{item.foodName}</strong>
-                          <small>Qty: {item.quantity}</small>
-                        </span>
-
-                        <strong>{formatPrice(item.subtotal)}</strong>
-                      </div>
-                    ))}
-                  </section>
-                </div>
-
-                <div className="admin-order-footer">
-                  <div className="admin-order-total">
-                    <span>Order Total</span>
-                    <strong>{formatPrice(order.totalAmount)}</strong>
-                  </div>
-
-                  <div className="admin-order-status-control">
-                    <label htmlFor={`status-${order.id}`}>
-                      Update Order Status
-                    </label>
-
-                    <select
-                      id={`status-${order.id}`}
-                      value={order.status}
-                      disabled={updatingId === order.id}
-                      onChange={(e) =>
-                        updateStatus(order.id, e.target.value)
-                      }
-                    >
-                      {statuses
-                        .filter((status) => status !== "ALL")
-                        .map((status) => (
-                          <option key={status} value={status}>
-                            {formatStatus(status)}
-                          </option>
-                        ))}
-                    </select>
-
-                    {updatingId === order.id && (
-                      <span className="admin-order-updating">
-                        Updating...
+              return (
+                <article className="admin-order-card" key={order.id}>
+                  <div className="admin-order-header">
+                    <div>
+                      <span className="admin-order-number">
+                        ORDER #{order.id}
                       </span>
-                    )}
+                      <p className="admin-order-date">
+                        {formatDate(order.orderDate)}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`order-status ${order.status.toLowerCase()}`}
+                    >
+                      {formatStatus(order.status)}
+                    </span>
                   </div>
-                </div>
-              </article>
-            ))}
+
+                  <div className="admin-order-details-grid">
+                    <section className="admin-order-customer">
+                      <h4>Customer Details</h4>
+
+                      <p>
+                        <strong>👤 Name</strong>
+                        <span>{order.customerName || "Not provided"}</span>
+                      </p>
+
+                      <p>
+                        <strong>✉ Email</strong>
+                        <span>{order.customerEmail || "Not provided"}</span>
+                      </p>
+
+                      <p>
+                        <strong>☎ Phone</strong>
+                        <span>{order.customerPhone || "Not provided"}</span>
+                      </p>
+
+                      <p>
+                        <strong>📍 Address</strong>
+                        <span>{order.deliveryAddress || "Not provided"}</span>
+                      </p>
+                    </section>
+
+                    <section className="admin-order-items">
+                      <h4>Ordered Items</h4>
+
+                      {order.items?.map((item) => (
+                        <div className="admin-order-item" key={item.id}>
+                          <span>
+                            <strong>{item.foodName}</strong>
+                            <small>Qty: {item.quantity}</small>
+                          </span>
+
+                          <strong>{formatPrice(item.subtotal)}</strong>
+                        </div>
+                      ))}
+                    </section>
+                  </div>
+
+                  <section className="admin-order-assignment">
+                    <div className="admin-assignment-heading">
+                      <div>
+                        <h4>Delivery Partner Assignment</h4>
+                        <p>
+                          {isAssigned
+                            ? "A delivery partner is associated with this order."
+                            : "No delivery partner has been assigned yet."}
+                        </p>
+                      </div>
+
+                      <span
+                        className={`assignment-status ${assignmentStatus.toLowerCase()}`}
+                      >
+                        {formatStatus(assignmentStatus)}
+                      </span>
+                    </div>
+
+                    {isAssigned && (
+                      <div className="admin-assigned-partner">
+                        <strong>
+                          🚚 {order.deliveryPartnerName || "Delivery Partner"}
+                        </strong>
+                        <span>{order.deliveryPartnerEmail || ""}</span>
+                      </div>
+                    )}
+
+                    {canAssign && (
+                      <div className="admin-assignment-controls">
+                        <select
+                          aria-label={`Select delivery partner for order ${order.id}`}
+                          value={selectedPartnerIds[order.id] || ""}
+                          onChange={(e) =>
+                            setSelectedPartnerIds((previous) => ({
+                              ...previous,
+                              [order.id]: e.target.value,
+                            }))
+                          }
+                          disabled={
+                            assigningId === order.id ||
+                            deliveryPartners.length === 0
+                          }
+                        >
+                          <option value="">Select Delivery Partner</option>
+
+                          {deliveryPartners.map((partner) => (
+                            <option
+                              key={partner.id}
+                              value={String(partner.id)}
+                            >
+                              {partner.name} — {partner.email}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          className="admin-assign-button"
+                          onClick={() => assignDeliveryPartner(order)}
+                          disabled={
+                            assigningId === order.id ||
+                            !selectedPartnerIds[order.id] ||
+                            deliveryPartners.length === 0
+                          }
+                        >
+                          {assigningId === order.id
+                            ? "Assigning..."
+                            : isAssigned
+                              ? "Reassign Partner"
+                              : "Assign Partner"}
+                        </button>
+                      </div>
+                    )}
+
+                    {assignmentStatus === "ACCEPTED" && (
+                      <p className="admin-assignment-note">
+                        ✓ Delivery partner has accepted this assignment.
+                      </p>
+                    )}
+
+                    {assignmentStatus === "PENDING" && (
+                      <p className="admin-assignment-note">
+                        Waiting for the delivery partner to respond.
+                      </p>
+                    )}
+
+                    {assignmentStatus === "REJECTED" && (
+                      <p className="admin-assignment-note rejected">
+                        The previous delivery partner rejected this assignment.
+                        You can assign another partner.
+                      </p>
+                    )}
+
+                    {deliveryPartners.length === 0 && canAssign && (
+                      <p className="admin-assignment-note rejected">
+                        No delivery partners are registered yet.
+                      </p>
+                    )}
+                  </section>
+
+                  <div className="admin-order-footer">
+                    <div className="admin-order-total">
+                      <span>Order Total</span>
+                      <strong>{formatPrice(order.totalAmount)}</strong>
+                    </div>
+
+                    <div className="admin-order-status-control">
+                      <label htmlFor={`status-${order.id}`}>
+                        Update Order Status
+                      </label>
+
+                      <select
+                        id={`status-${order.id}`}
+                        value={order.status}
+                        disabled={updatingId === order.id}
+                        onChange={(e) =>
+                          updateStatus(order.id, e.target.value)
+                        }
+                      >
+                        {statuses
+                          .filter((status) => status !== "ALL")
+                          .map((status) => (
+                            <option key={status} value={status}>
+                              {formatStatus(status)}
+                            </option>
+                          ))}
+                      </select>
+
+                      {updatingId === order.id && (
+                        <span className="admin-order-updating">
+                          Updating...
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </section>

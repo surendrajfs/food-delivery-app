@@ -75,6 +75,12 @@ function AdminDashboard() {
       path: "/admin/food-items",
     },
     {
+      title: "Manage Orders",
+      description: "Review customer orders and assign delivery partners.",
+      icon: "📦",
+      path: "/admin/orders",
+    },
+    {
       title: "View Restaurants",
       description: "Explore the customer restaurant listing.",
       icon: "🔎",

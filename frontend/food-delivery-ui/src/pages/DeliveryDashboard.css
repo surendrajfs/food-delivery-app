@@ -517,3 +517,80 @@
     font-size: 22px;
   }
 }
+
+/* Delivery progress actions */
+
+.delivery-progress-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 17px;
+  margin-top: 15px;
+  border-top: 1px solid #edf0ed;
+}
+
+.delivery-progress-button,
+.delivery-complete-button {
+  min-height: 45px;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.delivery-progress-button {
+  background: #e7f0fa;
+  color: #245b85;
+}
+
+.delivery-progress-button:hover {
+  background: #d5e7f7;
+}
+
+.delivery-complete-button {
+  background: #217849;
+  color: #ffffff;
+}
+
+.delivery-complete-button:hover {
+  background: #165b34;
+}
+
+.delivery-progress-button:disabled,
+.delivery-complete-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.delivery-completed-message {
+  width: 100%;
+  padding: 14px;
+  border-radius: 9px;
+  background: #eaf8ef;
+  color: #19713a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.delivery-order-status-picked_up {
+  background: #e7f0fa;
+  color: #245b85;
+}
+
+.delivery-order-status-out_for_delivery {
+  background: #fff0dc;
+  color: #a45d12;
+}
+
+@media (max-width: 600px) {
+  .delivery-progress-actions {
+    flex-direction: column;
+  }
+
+  .delivery-progress-actions button {
+    width: 100%;
+  }
+}

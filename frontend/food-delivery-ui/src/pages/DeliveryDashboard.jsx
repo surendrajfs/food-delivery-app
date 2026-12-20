@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from "react";
 import api from "../services/api";
 import "./DeliveryDashboard.css";
@@ -5,9 +6,7 @@ import "./DeliveryDashboard.css";
 function getErrorMessage(error) {
   const data = error.response?.data;
 
-  if (typeof data === "string") {
-    return data;
-  }
+  if (typeof data === "string") return data;
 
   return (
     data?.message ||
@@ -17,15 +16,11 @@ function getErrorMessage(error) {
 }
 
 function formatDate(dateValue) {
-  if (!dateValue) {
-    return "Not available";
-  }
+  if (!dateValue) return "Not available";
 
   const date = new Date(dateValue);
 
-  if (Number.isNaN(date.getTime())) {
-    return dateValue;
-  }
+  if (Number.isNaN(date.getTime())) return dateValue;
 
   return date.toLocaleString();
 }
@@ -40,9 +35,7 @@ function DeliveryDashboard() {
   const fetchOrders = useCallback(async () => {
     try {
       setError("");
-
       const response = await api.get("/delivery/orders");
-
       setOrders(Array.isArray(response.data) ? response.data : []);
     } catch (err) {
       setError(getErrorMessage(err));
@@ -56,26 +49,40 @@ function DeliveryDashboard() {
   }, [fetchOrders]);
 
   const handleAssignmentAction = async (orderId, action) => {
-    const actionName = action === "accept" ? "accept" : "reject";
-
     try {
-      setActionLoading({
-        orderId,
-        action,
-      });
-
+      setActionLoading({ orderId, action });
       setError("");
       setSuccess("");
 
-      await api.put(
-        `/delivery/orders/${orderId}/${actionName}`
-      );
+      await api.put(`/delivery/orders/${orderId}/${action}`);
 
       setSuccess(
         action === "accept"
           ? `Order #${orderId} accepted successfully.`
           : `Order #${orderId} rejected successfully.`
       );
+
+      await fetchOrders();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleDeliveryStatusAction = async (
+    orderId,
+    action,
+    successMessage
+  ) => {
+    try {
+      setActionLoading({ orderId, action });
+      setError("");
+      setSuccess("");
+
+      await api.put(`/delivery/orders/${orderId}/${action}`);
+
+      setSuccess(`Order #${orderId}: ${successMessage}`);
 
       await fetchOrders();
     } catch (err) {
@@ -114,9 +121,7 @@ function DeliveryDashboard() {
           <span className="delivery-eyebrow">
             DELIVERY PARTNER PORTAL
           </span>
-
           <h1>Delivery Dashboard</h1>
-
           <p>
             Manage your assigned orders and delivery assignments.
           </p>
@@ -189,11 +194,23 @@ function DeliveryDashboard() {
         ) : (
           <div className="delivery-order-list">
             {orders.map((order) => {
-              const isAssigned =
-                order.assignmentStatus === "ASSIGNED";
+              const assignmentStatus = order.assignmentStatus;
+              const orderStatus = order.orderStatus;
+
+              const isAssigned = assignmentStatus === "ASSIGNED";
+              const isAccepted = assignmentStatus === "ACCEPTED";
 
               const isActionLoading =
                 actionLoading?.orderId === order.id;
+
+              const canPickup =
+                isAccepted &&
+                ![
+                  "PICKED_UP",
+                  "OUT_FOR_DELIVERY",
+                  "DELIVERED",
+                  "CANCELLED",
+                ].includes(orderStatus);
 
               return (
                 <article
@@ -205,25 +222,24 @@ function DeliveryDashboard() {
                       <span className="delivery-order-label">
                         ORDER
                       </span>
-
                       <h3>#{order.id}</h3>
                     </div>
 
                     <div className="delivery-status-group">
                       <span
                         className={`delivery-status delivery-assignment-${(
-                          order.assignmentStatus || "unknown"
+                          assignmentStatus || "unknown"
                         ).toLowerCase()}`}
                       >
-                        {order.assignmentStatus || "UNKNOWN"}
+                        {assignmentStatus || "UNKNOWN"}
                       </span>
 
                       <span
                         className={`delivery-status delivery-order-status-${(
-                          order.orderStatus || "unknown"
+                          orderStatus || "unknown"
                         ).toLowerCase()}`}
                       >
-                        {order.orderStatus || "UNKNOWN"}
+                        {orderStatus || "UNKNOWN"}
                       </span>
                     </div>
                   </div>
@@ -291,9 +307,10 @@ function DeliveryDashboard() {
                             </div>
 
                             <strong>
-                              ₹{Number(item.subtotal ?? (
+                              ₹{Number(
+                                item.subtotal ??
                                 item.price * item.quantity
-                              )).toFixed(2)}
+                              ).toFixed(2)}
                             </strong>
                           </div>
                         ))}
@@ -349,13 +366,83 @@ function DeliveryDashboard() {
                     </div>
                   )}
 
-                  {order.assignmentStatus === "ACCEPTED" && (
-                    <div className="delivery-accepted-message">
-                      ✓ You have accepted this delivery assignment.
+                  {isAccepted && (
+                    <div className="delivery-progress-actions">
+                      {canPickup && (
+                        <button
+                          type="button"
+                          className="delivery-progress-button"
+                          disabled={Boolean(actionLoading)}
+                          onClick={() =>
+                            handleDeliveryStatusAction(
+                              order.id,
+                              "pickup",
+                              "Order picked up successfully."
+                            )
+                          }
+                        >
+                          {isActionLoading &&
+                          actionLoading.action === "pickup"
+                            ? "Updating..."
+                            : "📦 Mark as Picked Up"}
+                        </button>
+                      )}
+
+                      {orderStatus === "PICKED_UP" && (
+                        <button
+                          type="button"
+                          className="delivery-progress-button"
+                          disabled={Boolean(actionLoading)}
+                          onClick={() =>
+                            handleDeliveryStatusAction(
+                              order.id,
+                              "out-for-delivery",
+                              "Order is now out for delivery."
+                            )
+                          }
+                        >
+                          {isActionLoading &&
+                          actionLoading.action === "out-for-delivery"
+                            ? "Updating..."
+                            : "🚚 Out for Delivery"}
+                        </button>
+                      )}
+
+                      {orderStatus === "OUT_FOR_DELIVERY" && (
+                        <button
+                          type="button"
+                          className="delivery-complete-button"
+                          disabled={Boolean(actionLoading)}
+                          onClick={() =>
+                            handleDeliveryStatusAction(
+                              order.id,
+                              "delivered",
+                              "Order delivered successfully."
+                            )
+                          }
+                        >
+                          {isActionLoading &&
+                          actionLoading.action === "delivered"
+                            ? "Updating..."
+                            : "✓ Mark as Delivered"}
+                        </button>
+                      )}
+
+                      {orderStatus === "DELIVERED" && (
+                        <div className="delivery-completed-message">
+                          ✓ This order has been delivered successfully.
+                        </div>
+                      )}
+
+                      {orderStatus === "CANCELLED" && (
+                        <div className="delivery-rejected-message">
+                          This order has been cancelled.
+                        </div>
+                      )}
                     </div>
                   )}
 
-                  {order.assignmentStatus === "REJECTED" && (
+                  {assignmentStatus === "REJECTED" && (
                     <div className="delivery-rejected-message">
                       This assignment was rejected. It may appear again
                       if the admin reassigns it.
