@@ -2,6 +2,8 @@
 package com.fooddelivery.food_delivery_api.entity;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 import jakarta.persistence.*;
 
@@ -47,6 +49,13 @@ public class PaymentAttempt {
     @JoinColumn(name = "food_order_id")
     private Order foodOrder;
 
+    @OneToMany(
+        mappedBy = "paymentAttempt",
+        cascade = CascadeType.ALL,
+        orphanRemoval = true
+    )
+    private List<PaymentAttemptItem> items = new ArrayList<>();
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
@@ -61,6 +70,11 @@ public class PaymentAttempt {
         if (createdAt == null) {
             createdAt = LocalDateTime.now();
         }
+    }
+
+    public void addItem(PaymentAttemptItem item) {
+        items.add(item);
+        item.setPaymentAttempt(this);
     }
 
     public Long getId() {
@@ -129,6 +143,10 @@ public class PaymentAttempt {
 
     public void setFoodOrder(Order foodOrder) {
         this.foodOrder = foodOrder;
+    }
+
+    public List<PaymentAttemptItem> getItems() {
+        return items;
     }
 
     public LocalDateTime getCreatedAt() {

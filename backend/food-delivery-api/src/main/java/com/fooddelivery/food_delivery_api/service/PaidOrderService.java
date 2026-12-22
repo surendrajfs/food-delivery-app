@@ -10,9 +10,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fooddelivery.food_delivery_api.entity.CartItem;
-import com.fooddelivery.food_delivery_api.entity.FoodItem;
 import com.fooddelivery.food_delivery_api.entity.Order;
 import com.fooddelivery.food_delivery_api.entity.OrderItem;
+import com.fooddelivery.food_delivery_api.entity.PaymentAttempt;
+import com.fooddelivery.food_delivery_api.entity.PaymentAttemptItem;
 import com.fooddelivery.food_delivery_api.entity.User;
 import com.fooddelivery.food_delivery_api.repository.CartItemRepository;
 import com.fooddelivery.food_delivery_api.repository.OrderItemRepository;
@@ -40,76 +41,100 @@ public class PaidOrderService {
     }
 
     @Transactional
-    public Order createPaidOrder(
-            String email,
-            String deliveryAddress,
-            long paidAmountPaise) {
+    public Order createPaidOrder(String email, PaymentAttempt attempt) {
+
+        if (attempt == null) {
+            throw new RuntimeException("Payment attempt not found");
+        }
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        if (deliveryAddress == null || deliveryAddress.isBlank()) {
-            throw new RuntimeException("Delivery address is required");
+        if (attempt.getUser() == null
+                || !attempt.getUser().getId().equals(user.getId())) {
+            throw new RuntimeException(
+                    "You are not authorized to create this paid order");
         }
 
-        List<CartItem> cartItems = cartItemRepository.findByUser(user);
+        List<PaymentAttemptItem> snapshotItems = attempt.getItems();
 
-        if (cartItems.isEmpty()) {
-            throw new RuntimeException("Your cart is empty");
+        if (snapshotItems == null || snapshotItems.isEmpty()) {
+            throw new RuntimeException(
+                    "Payment snapshot is empty. Please contact support.");
         }
 
+        // Recalculate the amount from the original checkout snapshot.
         BigDecimal total = BigDecimal.ZERO;
 
-        for (CartItem cartItem : cartItems) {
-            FoodItem food = cartItem.getFoodItem();
+        for (PaymentAttemptItem snapshot : snapshotItems) {
 
-            if (!food.isAvailable()) {
+            if (snapshot.getFoodItem() == null
+                    || snapshot.getQuantity() <= 0
+                    || !Double.isFinite(snapshot.getUnitPrice())
+                    || snapshot.getUnitPrice() < 0) {
+
                 throw new RuntimeException(
-                        food.getName() + " is currently unavailable");
+                        "Invalid item in payment snapshot");
             }
 
-            if (cartItem.getQuantity() <= 0 || food.getPrice() < 0) {
-                throw new RuntimeException("Invalid food quantity or price");
-            }
-
-            BigDecimal lineTotal = BigDecimal.valueOf(food.getPrice())
-                    .multiply(BigDecimal.valueOf(cartItem.getQuantity()));
+            BigDecimal lineTotal = BigDecimal.valueOf(snapshot.getUnitPrice())
+                    .multiply(BigDecimal.valueOf(snapshot.getQuantity()));
 
             total = total.add(lineTotal);
         }
 
-        long currentCartAmountPaise = total
+        long snapshotAmountPaise = total
                 .setScale(2, RoundingMode.HALF_UP)
                 .movePointRight(2)
                 .longValueExact();
 
-        if (currentCartAmountPaise != paidAmountPaise) {
+        if (snapshotAmountPaise != attempt.getAmountPaise()) {
             throw new RuntimeException(
-                    "Your cart total has changed. Please contact support before retrying.");
+                    "Payment snapshot amount does not match the paid amount");
         }
 
+        // Create the order using the original payment snapshot.
         Order order = new Order();
         order.setUser(user);
-        order.setDeliveryAddress(deliveryAddress.trim());
+        order.setDeliveryAddress(attempt.getDeliveryAddress());
         order.setTotalAmount(
-                BigDecimal.valueOf(paidAmountPaise, 2).doubleValue());
+                BigDecimal.valueOf(attempt.getAmountPaise(), 2).doubleValue());
         order.setStatus("PENDING");
         order.setDeliveryAssignmentStatus("NOT_ASSIGNED");
         order.setOrderDate(LocalDateTime.now());
 
         order = orderRepository.save(order);
 
-        for (CartItem cartItem : cartItems) {
+        // Create order items from the saved snapshot, not the live cart.
+        for (PaymentAttemptItem snapshot : snapshotItems) {
+
             OrderItem orderItem = new OrderItem();
             orderItem.setOrder(order);
-            orderItem.setFoodItem(cartItem.getFoodItem());
-            orderItem.setQuantity(cartItem.getQuantity());
-            orderItem.setPrice(cartItem.getFoodItem().getPrice());
+            orderItem.setFoodItem(snapshot.getFoodItem());
+            orderItem.setQuantity(snapshot.getQuantity());
+            orderItem.setPrice(snapshot.getUnitPrice());
 
             orderItemRepository.save(orderItem);
         }
 
-        cartItemRepository.deleteByUser(user);
+        // Remove only cart lines that still match the original snapshot.
+        // New or modified cart quantities are preserved.
+        List<CartItem> currentCartItems = cartItemRepository.findByUser(user);
+
+        for (CartItem cartItem : currentCartItems) {
+
+            for (PaymentAttemptItem snapshot : snapshotItems) {
+
+                if (cartItem.getFoodItem().getId()
+                            .equals(snapshot.getFoodItem().getId())
+                        && cartItem.getQuantity() == snapshot.getQuantity()) {
+
+                    cartItemRepository.deleteByUserAndFoodItem(
+                            user, cartItem.getFoodItem());
+                    break;
+                }
+            }
+        }
 
         return order;
     }

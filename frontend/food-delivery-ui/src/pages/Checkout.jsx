@@ -89,6 +89,9 @@ function Checkout() {
     }
 
     const verificationResult = await new Promise((resolve, reject) => {
+      let settled = false;
+      let lastFailedPayment = null;
+
       const checkout = new window.Razorpay({
         key: paymentData.keyId,
         amount: paymentData.amount,
@@ -112,6 +115,10 @@ function Checkout() {
         },
 
         handler: async (razorpayResponse) => {
+          if (settled) {
+            return;
+          }
+
           try {
             // The backend verifies the signature and confirms that
             // Razorpay has captured the payment before placing the order.
@@ -125,29 +132,69 @@ function Checkout() {
               !verifyResponse.data?.verified ||
               !verifyResponse.data?.order
             ) {
+              settled = true;
               reject(new Error("Payment verification was unsuccessful."));
               return;
             }
 
+            settled = true;
             resolve(verifyResponse.data.order);
+
           } catch (err) {
+            settled = true;
             reject(err);
           }
         },
 
         modal: {
-          ondismiss: () => {
+          ondismiss: async () => {
+            if (settled) {
+              return;
+            }
+
+            settled = true;
+
+            // Only report a failure if Razorpay actually reported one.
+            // Closing checkout without attempting payment is not a failure.
+            if (lastFailedPayment?.razorpayPaymentId) {
+              try {
+                await api.post("/payments/failed", {
+                  razorpayOrderId: paymentData.razorpayOrderId,
+                  razorpayPaymentId:
+                    lastFailedPayment.razorpayPaymentId
+                });
+              } catch (err) {
+                console.error(
+                  "Unable to record failed payment:",
+                  err
+                );
+              }
+            }
+
             resolve(null);
           }
         }
       });
 
       checkout.on("payment.failed", (response) => {
-        const description =
-          response.error?.description ||
-          "Online payment failed. Please try again.";
+        // Keep checkout open so the customer can retry with another
+        // payment method. Do not mark the whole order as failed yet.
+        const metadata = response.error?.metadata || {};
 
-        reject(new Error(description));
+        const razorpayPaymentId =
+          metadata.payment_id ||
+          response.error?.payment_id;
+
+        if (razorpayPaymentId) {
+          lastFailedPayment = {
+            razorpayPaymentId
+          };
+        }
+
+        console.error(
+          "Razorpay payment attempt failed:",
+          response.error
+        );
       });
 
       checkout.open();

@@ -14,6 +14,7 @@ import com.fooddelivery.food_delivery_api.entity.User;
 import com.fooddelivery.food_delivery_api.repository.FoodItemRepository;
 import com.fooddelivery.food_delivery_api.repository.OrderItemRepository;
 import com.fooddelivery.food_delivery_api.repository.CartItemRepository;
+import com.fooddelivery.food_delivery_api.repository.PaymentAttemptItemRepository;
 import com.fooddelivery.food_delivery_api.repository.RestaurantRepository;
 import com.fooddelivery.food_delivery_api.repository.UserRepository;
 
@@ -24,6 +25,7 @@ public class FoodItemService {
     private final RestaurantRepository restaurantRepository;
     private final OrderItemRepository orderItemRepository;
     private final CartItemRepository cartItemRepository;
+    private final PaymentAttemptItemRepository paymentAttemptItemRepository;
     private final UserRepository userRepository;
 
     public FoodItemService(
@@ -31,12 +33,14 @@ public class FoodItemService {
             RestaurantRepository restaurantRepository,
             OrderItemRepository orderItemRepository,
             CartItemRepository cartItemRepository,
+            PaymentAttemptItemRepository paymentAttemptItemRepository,
             UserRepository userRepository) {
 
         this.foodItemRepository = foodItemRepository;
         this.restaurantRepository = restaurantRepository;
         this.orderItemRepository = orderItemRepository;
         this.cartItemRepository = cartItemRepository;
+        this.paymentAttemptItemRepository = paymentAttemptItemRepository;
         this.userRepository = userRepository;
     }
 
@@ -85,7 +89,6 @@ public class FoodItemService {
     // RESTAURANT OWNER OPERATIONS
     // ==============================
 
-    // Add food only to the logged-in owner's restaurant
     public FoodItem addFoodItemForOwner(
             Long restaurantId,
             String ownerEmail,
@@ -93,7 +96,7 @@ public class FoodItemService {
 
         User owner = getOwner(ownerEmail);
 
-         Restaurant restaurant = getRestaurantOrThrow(restaurantId);
+        Restaurant restaurant = getRestaurantOrThrow(restaurantId);
 
         verifyOwnership(restaurant, owner);
 
@@ -103,7 +106,6 @@ public class FoodItemService {
         return foodItemRepository.save(foodItem);
     }
 
-    // Update food only when its restaurant belongs to the owner
     public FoodItem updateFoodItemForOwner(
             Long id,
             String ownerEmail,
@@ -120,7 +122,6 @@ public class FoodItemService {
         return foodItemRepository.save(existing);
     }
 
-    // Delete food only when its restaurant belongs to the owner
     @Transactional
     public void deleteFoodItemForOwner(
             Long id,
@@ -136,8 +137,8 @@ public class FoodItemService {
 
         foodItemRepository.delete(foodItem);
     }
-    
- // Owner: Toggle food item availability
+
+    // Owner: Toggle food item availability
     public FoodItem updateAvailabilityForOwner(
             Long id,
             String ownerEmail,
@@ -147,7 +148,6 @@ public class FoodItemService {
 
         FoodItem foodItem = getFoodItemOrThrow(id);
 
-        // Verify that this food item belongs to the logged-in owner
         verifyOwnership(foodItem.getRestaurant(), owner);
 
         foodItem.setAvailable(available);
@@ -231,6 +231,15 @@ public class FoodItemService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Cannot delete this food item because it exists in a customer cart. Mark it as unavailable instead.");
+        }
+
+        boolean inPaymentSnapshot =
+                paymentAttemptItemRepository.existsByFoodItem_Id(id);
+
+        if (inPaymentSnapshot) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete this food item because it is referenced by a payment attempt. Mark it as unavailable instead.");
         }
     }
 }

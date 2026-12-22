@@ -1,4 +1,3 @@
-
 package com.fooddelivery.food_delivery_api.controller;
 
 import java.security.Principal;
@@ -10,6 +9,7 @@ import com.fooddelivery.food_delivery_api.dto.CreatePaymentRequest;
 import com.fooddelivery.food_delivery_api.dto.CreatePaymentResponse;
 import com.fooddelivery.food_delivery_api.dto.VerifyPaymentRequest;
 import com.fooddelivery.food_delivery_api.dto.VerifyPaymentResponse;
+import com.fooddelivery.food_delivery_api.dto.FailedPaymentRequest;
 import com.fooddelivery.food_delivery_api.service.PaymentService;
 
 @RestController
@@ -48,5 +48,19 @@ public class PaymentController {
                 );
 
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/failed")
+    public ResponseEntity<Void> markPaymentFailed(
+            Principal principal,
+            @RequestBody FailedPaymentRequest request) {
+
+        paymentService.markPaymentFailed(
+                principal.getName(),
+                request.getRazorpayOrderId(),
+                request.getRazorpayPaymentId()
+        );
+
+        return ResponseEntity.ok().build();
     }
 }
