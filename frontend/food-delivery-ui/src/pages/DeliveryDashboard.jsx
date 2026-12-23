@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import api from "../services/api";
 import "./DeliveryDashboard.css";
 
@@ -23,6 +23,22 @@ function formatDate(dateValue) {
   return date.toLocaleString();
 }
 
+function getLocationErrorMessage(geoError) {
+  if (geoError.code === 1) {
+    return "Location permission denied. Please allow location access in your browser.";
+  }
+
+  if (geoError.code === 2) {
+    return "Your current location is unavailable. Check your device GPS.";
+  }
+
+  if (geoError.code === 3) {
+    return "Location request timed out. Please try again.";
+  }
+
+  return "Unable to retrieve your location.";
+}
+
 function DeliveryDashboard() {
   const [orders, setOrders] = useState([]);
   const [profile, setProfile] = useState(null);
@@ -31,10 +47,14 @@ function DeliveryDashboard() {
   const [profileLoading, setProfileLoading] = useState(true);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
+  const [automaticTracking, setAutomaticTracking] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [actionLoading, setActionLoading] = useState(null);
   const [lastLocation, setLastLocation] = useState(null);
+
+  const locationUpdateInProgressRef = useRef(false);
+  const lastAutomaticUpdateRef = useRef(0);
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -71,7 +91,88 @@ function DeliveryDashboard() {
     fetchPartnerDetails();
   }, [fetchOrders, fetchPartnerDetails]);
 
-  // Share current GPS location with the backend.
+  // Automatic GPS tracking is active only during an ongoing delivery.
+  const hasActiveDelivery = orders.some(
+    (order) =>
+      order.assignmentStatus === "ACCEPTED" &&
+      ["PICKED_UP", "OUT_FOR_DELIVERY"].includes(order.orderStatus)
+  );
+
+  useEffect(() => {
+    if (!hasActiveDelivery) {
+      setAutomaticTracking(false);
+      return undefined;
+    }
+
+    if (!navigator.geolocation) {
+      setError("Geolocation is not supported by this browser.");
+      setAutomaticTracking(false);
+      return undefined;
+    }
+
+    let isCurrent = true;
+
+    setAutomaticTracking(true);
+    setError("");
+    lastAutomaticUpdateRef.current = 0;
+
+    const watchId = navigator.geolocation.watchPosition(
+      async (position) => {
+        if (!isCurrent || locationUpdateInProgressRef.current) {
+          return;
+        }
+
+        // Avoid sending GPS updates too frequently.
+        const now = Date.now();
+
+        if (now - lastAutomaticUpdateRef.current < 5000) {
+          return;
+        }
+
+        locationUpdateInProgressRef.current = true;
+        lastAutomaticUpdateRef.current = now;
+
+        const { latitude, longitude } = position.coords;
+
+        try {
+          await api.put("/delivery/location", {
+            latitude,
+            longitude,
+          });
+
+          if (isCurrent) {
+            setLastLocation({ latitude, longitude });
+          }
+        } catch (err) {
+          if (isCurrent) {
+            setError(
+              `Automatic location update failed: ${getErrorMessage(err)}`
+            );
+          }
+        } finally {
+          locationUpdateInProgressRef.current = false;
+        }
+      },
+      (geoError) => {
+        if (isCurrent) {
+          setError(getLocationErrorMessage(geoError));
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 20000,
+        maximumAge: 5000,
+      }
+    );
+
+    return () => {
+      isCurrent = false;
+      navigator.geolocation.clearWatch(watchId);
+      setAutomaticTracking(false);
+    };
+  }, [hasActiveDelivery]);
+
+  // Manually share the current GPS location when needed.
   const handleShareLocation = () => {
     if (!navigator.geolocation) {
       setError("Geolocation is not supported by this browser.");
@@ -106,18 +207,7 @@ function DeliveryDashboard() {
         }
       },
       (geoError) => {
-        let message = "Unable to retrieve your location.";
-
-        if (geoError.code === 1) {
-          message =
-            "Location permission denied. Please allow location access in your browser.";
-        } else if (geoError.code === 2) {
-          message = "Your current location is unavailable.";
-        } else if (geoError.code === 3) {
-          message = "Location request timed out. Please try again.";
-        }
-
-        setError(message);
+        setError(getLocationErrorMessage(geoError));
         setLocationLoading(false);
       },
       {
@@ -350,20 +440,38 @@ function DeliveryDashboard() {
 
             <div className="delivery-location-panel">
               <h3>📍 Live Location</h3>
+
               <p>
-                Share your current GPS location so customers can track
-                your delivery.
+                Your location is shared automatically after you pick up
+                an order. You can also share your current location manually.
               </p>
+
+              <div
+                className={`delivery-location-tracking-status ${
+                  automaticTracking ? "tracking-active" : "tracking-inactive"
+                }`}
+              >
+                <span />
+                {automaticTracking
+                  ? "Automatic GPS tracking is active"
+                  : "Automatic GPS tracking is off"}
+              </div>
 
               <button
                 type="button"
                 className="delivery-progress-button"
                 onClick={handleShareLocation}
-                disabled={locationLoading || Boolean(actionLoading)}
+                disabled={
+                  locationLoading ||
+                  automaticTracking ||
+                  Boolean(actionLoading)
+                }
               >
                 {locationLoading
                   ? "Getting Location..."
-                  : "📍 Share My Live Location"}
+                  : automaticTracking
+                    ? "Automatic Tracking Active"
+                    : "📍 Share My Live Location"}
               </button>
 
               {lastLocation && (

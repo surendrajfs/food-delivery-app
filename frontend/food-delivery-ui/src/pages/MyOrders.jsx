@@ -86,6 +86,7 @@ function DeliveryLocation({ orderId, status }) {
   const [locationError, setLocationError] = useState("");
 
   const currentStatus = status?.toUpperCase();
+
   const isFinished =
     currentStatus === "DELIVERED" ||
     currentStatus === "CANCELLED";
@@ -121,16 +122,22 @@ function DeliveryLocation({ orderId, status }) {
     setLocationError("");
     setLoading(true);
 
-    fetchLocation();
+    if (isFinished) {
+      setLoading(false);
+      setLocationError("");
+    } else {
+      fetchLocation();
 
-    // Refresh the latest location every 10 seconds while the order is active.
-    if (!isFinished) {
+      // Refresh location every 10 seconds while the order is active.
       intervalId = setInterval(fetchLocation, 10000);
     }
 
     return () => {
       isMounted = false;
-      if (intervalId) clearInterval(intervalId);
+
+      if (intervalId) {
+        clearInterval(intervalId);
+      }
     };
   }, [orderId, isFinished]);
 
@@ -139,6 +146,10 @@ function DeliveryLocation({ orderId, status }) {
     Number.isFinite(location?.longitude);
 
   const mapUrl = hasCoordinates
+    ? `https://maps.google.com/maps?q=${location.latitude},${location.longitude}&z=16&output=embed`
+    : "";
+
+  const externalMapUrl = hasCoordinates
     ? `https://www.google.com/maps?q=${location.latitude},${location.longitude}`
     : "";
 
@@ -157,7 +168,12 @@ function DeliveryLocation({ orderId, status }) {
         )}
       </div>
 
-      {loading ? (
+      {isFinished ? (
+        <p className="customer-location-message">
+          Live delivery tracking has ended because this order is{" "}
+          {formatStatus(currentStatus).toLowerCase()}.
+        </p>
+      ) : loading ? (
         <p className="customer-location-message">
           Fetching delivery partner location...
         </p>
@@ -170,12 +186,26 @@ function DeliveryLocation({ orderId, status }) {
             <span>Assigned delivery partner</span>
           </div>
 
+          <div className="customer-location-map-container">
+            <iframe
+              title="Live delivery partner location"
+              src={mapUrl}
+              width="100%"
+              height="320"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
+            />
+          </div>
+
           <div className="customer-location-coordinates">
             <p>
-              <strong>Latitude:</strong> {location.latitude}
+              <strong>Latitude:</strong>{" "}
+              {location.latitude}
             </p>
             <p>
-              <strong>Longitude:</strong> {location.longitude}
+              <strong>Longitude:</strong>{" "}
+              {location.longitude}
             </p>
           </div>
 
@@ -187,7 +217,7 @@ function DeliveryLocation({ orderId, status }) {
           )}
 
           <a
-            href={mapUrl}
+            href={externalMapUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="customer-location-map-btn"
@@ -434,12 +464,10 @@ function MyOrders() {
             <strong>₹{selectedOrder.totalAmount}</strong>
           </div>
 
-          {selectedOrder.status?.toUpperCase() !== "CANCELLED" && (
-            <DeliveryLocation
-              orderId={selectedOrder.id}
-              status={selectedOrder.status}
-            />
-          )}
+          <DeliveryLocation
+            orderId={selectedOrder.id}
+            status={selectedOrder.status}
+          />
 
           <button
             className="close-details-text-btn"

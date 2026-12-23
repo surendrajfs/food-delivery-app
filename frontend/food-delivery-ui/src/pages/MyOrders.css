@@ -763,3 +763,25 @@
     text-align: center;
   }
 }
+
+.customer-location-map-container {
+  width: 100%;
+  margin: 16px 0;
+  overflow: hidden;
+  border: 1px solid #dcebdc;
+  border-radius: 12px;
+  background: #f1f5f9;
+}
+
+.customer-location-map-container iframe {
+  display: block;
+  width: 100%;
+  height: 320px;
+  border: 0;
+}
+
+@media (max-width: 600px) {
+  .customer-location-map-container iframe {
+    height: 260px;
+  }
+}
