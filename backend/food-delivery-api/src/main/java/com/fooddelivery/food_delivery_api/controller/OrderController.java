@@ -9,70 +9,128 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.fooddelivery.food_delivery_api.dto.OrderResponse;
-import com.fooddelivery.food_delivery_api.entity.Order;
-import com.fooddelivery.food_delivery_api.service.OrderService;
 import com.fooddelivery.food_delivery_api.dto.OrderDetailsResponse;
 import com.fooddelivery.food_delivery_api.dto.OrderStatusRequest;
+import com.fooddelivery.food_delivery_api.dto.DeliveryLocationResponse;
 
+import com.fooddelivery.food_delivery_api.entity.Order;
+
+import com.fooddelivery.food_delivery_api.service.OrderService;
+import com.fooddelivery.food_delivery_api.service.DeliveryLocationService;
 
 @RestController
 @RequestMapping("/api/orders")
 public class OrderController {
 
-	private final OrderService orderService;
+    private final OrderService orderService;
+    private final DeliveryLocationService deliveryLocationService;
 
-	public OrderController(OrderService orderService) {
-		this.orderService = orderService;
-	}
+    public OrderController(
+            OrderService orderService,
+            DeliveryLocationService deliveryLocationService) {
 
-	@PostMapping("/place")
-	public ResponseEntity<OrderResponse> placeOrder(Principal principal, @RequestBody OrderRequest request) {
+        this.orderService = orderService;
+        this.deliveryLocationService = deliveryLocationService;
+    }
 
-		Order order = orderService.placeOrder(principal.getName(), request.getDeliveryAddress());
+    // ==========================================
+    // PLACE ORDER
+    // ==========================================
 
-		return ResponseEntity.ok(new OrderResponse(order));
-	}
+    @PostMapping("/place")
+    public ResponseEntity<OrderResponse> placeOrder(
+            Principal principal,
+            @RequestBody OrderRequest request) {
 
-	@GetMapping("/my-orders")
-	public ResponseEntity<List<OrderResponse>> getMyOrders(Principal principal) {
+        Order order = orderService.placeOrder(
+                principal.getName(),
+                request.getDeliveryAddress());
 
-		List<Order> orders = orderService.getMyOrders(principal.getName());
+        return ResponseEntity.ok(new OrderResponse(order));
+    }
 
-		List<OrderResponse> response = orders.stream().map(OrderResponse::new).collect(Collectors.toList());
+    // ==========================================
+    // GET CUSTOMER ORDERS
+    // ==========================================
 
-		return ResponseEntity.ok(response);
-	}
+    @GetMapping("/my-orders")
+    public ResponseEntity<List<OrderResponse>> getMyOrders(
+            Principal principal) {
 
-	@GetMapping("/{orderId}")
-	public ResponseEntity<OrderDetailsResponse> getOrderDetails(Principal principal, @PathVariable Long orderId) {
+        List<Order> orders =
+                orderService.getMyOrders(principal.getName());
 
-		OrderDetailsResponse response = orderService.getOrderDetails(principal.getName(), orderId);
+        List<OrderResponse> response = orders.stream()
+                .map(OrderResponse::new)
+                .collect(Collectors.toList());
 
-		return ResponseEntity.ok(response);
-	}
+        return ResponseEntity.ok(response);
+    }
 
-	public static class OrderRequest {
+    // ==========================================
+    // GET ORDER DETAILS
+    // ==========================================
 
-		private String deliveryAddress;
+    @GetMapping("/{orderId}")
+    public ResponseEntity<OrderDetailsResponse> getOrderDetails(
+            Principal principal,
+            @PathVariable Long orderId) {
 
-		public String getDeliveryAddress() {
-			return deliveryAddress;
-		}
+        OrderDetailsResponse response =
+                orderService.getOrderDetails(
+                        principal.getName(),
+                        orderId);
 
-		public void setDeliveryAddress(String deliveryAddress) {
-			this.deliveryAddress = deliveryAddress;
-		}
-	}
-	@PutMapping("/{orderId}/status")
-	public ResponseEntity<OrderResponse> updateOrderStatus(
-	        @PathVariable Long orderId,
-	        @RequestBody OrderStatusRequest request) {
+        return ResponseEntity.ok(response);
+    }
 
-	    Order updatedOrder = orderService.updateOrderStatus(
-	            orderId,
-	            request.getStatus()
-	    );
+    // ==========================================
+    // DAY 37: GET DELIVERY PARTNER GPS LOCATION
+    // ==========================================
 
-	    return ResponseEntity.ok(new OrderResponse(updatedOrder));
-	}
+    @GetMapping("/{orderId}/delivery-location")
+    public ResponseEntity<DeliveryLocationResponse> getDeliveryLocation(
+            Principal principal,
+            @PathVariable Long orderId) {
+
+        DeliveryLocationResponse response =
+                deliveryLocationService.getOrderDeliveryLocation(
+                        principal.getName(),
+                        orderId);
+
+        return ResponseEntity.ok(response);
+    }
+
+    // ==========================================
+    // UPDATE ORDER STATUS
+    // ==========================================
+
+    @PutMapping("/{orderId}/status")
+    public ResponseEntity<OrderResponse> updateOrderStatus(
+            @PathVariable Long orderId,
+            @RequestBody OrderStatusRequest request) {
+
+        Order updatedOrder = orderService.updateOrderStatus(
+                orderId,
+                request.getStatus());
+
+        return ResponseEntity.ok(new OrderResponse(updatedOrder));
+    }
+
+    // ==========================================
+    // ORDER REQUEST DTO
+    // ==========================================
+
+    public static class OrderRequest {
+
+        private String deliveryAddress;
+
+        public String getDeliveryAddress() {
+            return deliveryAddress;
+        }
+
+        public void setDeliveryAddress(String deliveryAddress) {
+            this.deliveryAddress = deliveryAddress;
+        }
+    }
 }

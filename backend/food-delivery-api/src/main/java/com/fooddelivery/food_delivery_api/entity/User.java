@@ -1,4 +1,7 @@
+
 package com.fooddelivery.food_delivery_api.entity;
+
+import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -29,6 +32,16 @@ public class User {
     // Delivery partner availability
     @Column(name = "available")
     private Boolean available = true;
+
+    // Day 37: GPS location
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
+    @Column(name = "location_updated_at")
+    private LocalDateTime locationUpdatedAt;
 
     public User() {
     }
@@ -86,11 +99,36 @@ public class User {
     }
 
     public boolean isAvailable() {
-        // Existing database records with NULL are treated as available.
         return available == null || available;
     }
 
     public void setAvailable(Boolean available) {
         this.available = available;
+    }
+
+    // GPS getters and setters
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
+    }
+
+    public LocalDateTime getLocationUpdatedAt() {
+        return locationUpdatedAt;
+    }
+
+    public void setLocationUpdatedAt(LocalDateTime locationUpdatedAt) {
+        this.locationUpdatedAt = locationUpdatedAt;
     }
 }

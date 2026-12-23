@@ -815,3 +815,38 @@
     font-size: 22px;
   }
 }
+.delivery-location-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid #dcebdc;
+  border-radius: 12px;
+  background: #f7fbf5;
+}
+
+.delivery-location-panel h3,
+.delivery-location-panel p {
+  margin: 0;
+}
+
+.delivery-location-panel p {
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.delivery-location-panel button {
+  align-self: flex-start;
+}
+
+.delivery-location-coordinates {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  .delivery-location-panel button {
+    width: 100%;
+  }
+}

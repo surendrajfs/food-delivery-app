@@ -47,7 +47,6 @@ function OrderTracking({ status }) {
         {orderSteps.map((step, index) => {
           const completed =
             currentIndex >= 0 && index <= currentIndex;
-
           const active = index === currentIndex;
 
           return (
@@ -60,7 +59,6 @@ function OrderTracking({ status }) {
               <div className="tracking-indicator">
                 {completed ? "✓" : index + 1}
               </div>
-
               <span>{formatStatus(step)}</span>
             </div>
           );
@@ -79,6 +77,131 @@ function OrderTracking({ status }) {
         </p>
       )}
     </div>
+  );
+}
+
+function DeliveryLocation({ orderId, status }) {
+  const [location, setLocation] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [locationError, setLocationError] = useState("");
+
+  const currentStatus = status?.toUpperCase();
+  const isFinished =
+    currentStatus === "DELIVERED" ||
+    currentStatus === "CANCELLED";
+
+  useEffect(() => {
+    let isMounted = true;
+    let intervalId;
+
+    const fetchLocation = async () => {
+      try {
+        const response = await api.get(
+          `/orders/${orderId}/delivery-location`
+        );
+
+        if (isMounted) {
+          setLocation(response.data);
+          setLocationError("");
+        }
+      } catch (err) {
+        if (isMounted) {
+          setLocationError(
+            "Delivery location is not available yet. The partner may not have shared GPS or may not be assigned."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    setLocation(null);
+    setLocationError("");
+    setLoading(true);
+
+    fetchLocation();
+
+    // Refresh the latest location every 10 seconds while the order is active.
+    if (!isFinished) {
+      intervalId = setInterval(fetchLocation, 10000);
+    }
+
+    return () => {
+      isMounted = false;
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [orderId, isFinished]);
+
+  const hasCoordinates =
+    Number.isFinite(location?.latitude) &&
+    Number.isFinite(location?.longitude);
+
+  const mapUrl = hasCoordinates
+    ? `https://www.google.com/maps?q=${location.latitude},${location.longitude}`
+    : "";
+
+  return (
+    <section className="customer-delivery-location">
+      <div className="customer-location-heading">
+        <div>
+          <span className="customer-location-icon">📍</span>
+          <h3>Delivery Partner Location</h3>
+        </div>
+
+        {!isFinished && (
+          <span className="location-live-indicator">
+            <span /> Live updates
+          </span>
+        )}
+      </div>
+
+      {loading ? (
+        <p className="customer-location-message">
+          Fetching delivery partner location...
+        </p>
+      ) : hasCoordinates ? (
+        <>
+          <div className="customer-location-partner">
+            <strong>
+              {location.partnerName || "Delivery Partner"}
+            </strong>
+            <span>Assigned delivery partner</span>
+          </div>
+
+          <div className="customer-location-coordinates">
+            <p>
+              <strong>Latitude:</strong> {location.latitude}
+            </p>
+            <p>
+              <strong>Longitude:</strong> {location.longitude}
+            </p>
+          </div>
+
+          {location.locationUpdatedAt && (
+            <p className="customer-location-updated">
+              Last updated:{" "}
+              {new Date(location.locationUpdatedAt).toLocaleString("en-IN")}
+            </p>
+          )}
+
+          <a
+            href={mapUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="customer-location-map-btn"
+          >
+            Open Location in Google Maps →
+          </a>
+        </>
+      ) : (
+        <p className="customer-location-message" role="status">
+          {locationError ||
+            "The delivery partner's GPS location is not available yet."}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -310,6 +433,13 @@ function MyOrders() {
             <span>Total Amount</span>
             <strong>₹{selectedOrder.totalAmount}</strong>
           </div>
+
+          {selectedOrder.status?.toUpperCase() !== "CANCELLED" && (
+            <DeliveryLocation
+              orderId={selectedOrder.id}
+              status={selectedOrder.status}
+            />
+          )}
 
           <button
             className="close-details-text-btn"

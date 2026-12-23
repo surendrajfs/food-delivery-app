@@ -30,9 +30,11 @@ function DeliveryDashboard() {
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(true);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [locationLoading, setLocationLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [actionLoading, setActionLoading] = useState(null);
+  const [lastLocation, setLastLocation] = useState(null);
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -68,6 +70,63 @@ function DeliveryDashboard() {
     fetchOrders();
     fetchPartnerDetails();
   }, [fetchOrders, fetchPartnerDetails]);
+
+  // Share current GPS location with the backend.
+  const handleShareLocation = () => {
+    if (!navigator.geolocation) {
+      setError("Geolocation is not supported by this browser.");
+      return;
+    }
+
+    setLocationLoading(true);
+    setError("");
+    setSuccess("");
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          const { latitude, longitude } = position.coords;
+
+          await api.put("/delivery/location", {
+            latitude,
+            longitude,
+          });
+
+          setLastLocation({ latitude, longitude });
+
+          setSuccess(
+            `Location updated successfully. Latitude: ${latitude.toFixed(
+              6
+            )}, Longitude: ${longitude.toFixed(6)}`
+          );
+        } catch (err) {
+          setError(getErrorMessage(err));
+        } finally {
+          setLocationLoading(false);
+        }
+      },
+      (geoError) => {
+        let message = "Unable to retrieve your location.";
+
+        if (geoError.code === 1) {
+          message =
+            "Location permission denied. Please allow location access in your browser.";
+        } else if (geoError.code === 2) {
+          message = "Your current location is unavailable.";
+        } else if (geoError.code === 3) {
+          message = "Location request timed out. Please try again.";
+        }
+
+        setError(message);
+        setLocationLoading(false);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
+      }
+    );
+  };
 
   const handleAvailabilityToggle = async () => {
     if (isAvailable === null) return;
@@ -287,6 +346,38 @@ function DeliveryDashboard() {
                     ? "Go Unavailable"
                     : "Go Available"}
               </button>
+            </div>
+
+            <div className="delivery-location-panel">
+              <h3>📍 Live Location</h3>
+              <p>
+                Share your current GPS location so customers can track
+                your delivery.
+              </p>
+
+              <button
+                type="button"
+                className="delivery-progress-button"
+                onClick={handleShareLocation}
+                disabled={locationLoading || Boolean(actionLoading)}
+              >
+                {locationLoading
+                  ? "Getting Location..."
+                  : "📍 Share My Live Location"}
+              </button>
+
+              {lastLocation && (
+                <div className="delivery-location-coordinates">
+                  <p>
+                    <strong>Latitude:</strong>{" "}
+                    {lastLocation.latitude.toFixed(6)}
+                  </p>
+                  <p>
+                    <strong>Longitude:</strong>{" "}
+                    {lastLocation.longitude.toFixed(6)}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         ) : (
