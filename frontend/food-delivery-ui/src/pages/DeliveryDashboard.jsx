@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import api from "../services/api";
 import "./DeliveryDashboard.css";
 
@@ -48,13 +48,12 @@ function DeliveryDashboard() {
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
   const [automaticTracking, setAutomaticTracking] = useState(false);
+  const [trackingMessage, setTrackingMessage] = useState("");
+  const [trackingRetry, setTrackingRetry] = useState(0);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [actionLoading, setActionLoading] = useState(null);
   const [lastLocation, setLastLocation] = useState(null);
-
-  const locationUpdateInProgressRef = useRef(false);
-  const lastAutomaticUpdateRef = useRef(0);
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -101,38 +100,47 @@ function DeliveryDashboard() {
   useEffect(() => {
     if (!hasActiveDelivery) {
       setAutomaticTracking(false);
+      setTrackingMessage("");
       return undefined;
     }
 
     if (!navigator.geolocation) {
-      setError("Geolocation is not supported by this browser.");
       setAutomaticTracking(false);
+      setTrackingMessage(
+        "GPS is not supported by this browser. Please use a supported browser."
+      );
       return undefined;
     }
 
     let isCurrent = true;
+    let watchId = null;
+    let requestInProgress = false;
+    let nextUpdateAllowedAt = 0;
+    let retryDelay = 5000;
+
+    const stopWatcher = () => {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+    };
 
     setAutomaticTracking(true);
+    setTrackingMessage("Waiting for your current GPS location...");
     setError("");
-    lastAutomaticUpdateRef.current = 0;
 
-    const watchId = navigator.geolocation.watchPosition(
+    watchId = navigator.geolocation.watchPosition(
       async (position) => {
-        if (!isCurrent || locationUpdateInProgressRef.current) {
-          return;
-        }
+        if (!isCurrent || requestInProgress) return;
 
-        // Avoid sending GPS updates too frequently.
         const now = Date.now();
 
-        if (now - lastAutomaticUpdateRef.current < 5000) {
-          return;
-        }
-
-        locationUpdateInProgressRef.current = true;
-        lastAutomaticUpdateRef.current = now;
+        if (now < nextUpdateAllowedAt) return;
 
         const { latitude, longitude } = position.coords;
+
+        requestInProgress = true;
+        nextUpdateAllowedAt = now + 5000;
 
         try {
           await api.put("/delivery/location", {
@@ -142,20 +150,44 @@ function DeliveryDashboard() {
 
           if (isCurrent) {
             setLastLocation({ latitude, longitude });
+
+            setTrackingMessage(
+              `Location updated successfully at ${new Date().toLocaleTimeString()}.`
+            );
+
+            retryDelay = 5000;
+            nextUpdateAllowedAt = Date.now() + 5000;
           }
         } catch (err) {
           if (isCurrent) {
-            setError(
-              `Automatic location update failed: ${getErrorMessage(err)}`
+            setTrackingMessage(
+              `Location update failed. Retrying automatically in ${
+                retryDelay / 1000
+              } seconds. ${getErrorMessage(err)}`
             );
+
+            nextUpdateAllowedAt = Date.now() + retryDelay;
+            retryDelay = Math.min(retryDelay * 2, 30000);
           }
         } finally {
-          locationUpdateInProgressRef.current = false;
+          requestInProgress = false;
         }
       },
       (geoError) => {
-        if (isCurrent) {
-          setError(getLocationErrorMessage(geoError));
+        if (!isCurrent) return;
+
+        const message = getLocationErrorMessage(geoError);
+
+        setTrackingMessage(message);
+
+        // Permission denial requires user action in browser settings.
+        if (geoError.code === 1) {
+          stopWatcher();
+          setAutomaticTracking(false);
+
+          setTrackingMessage(
+            `${message} Allow location access and select Retry Automatic Tracking.`
+          );
         }
       },
       {
@@ -167,10 +199,10 @@ function DeliveryDashboard() {
 
     return () => {
       isCurrent = false;
-      navigator.geolocation.clearWatch(watchId);
+      stopWatcher();
       setAutomaticTracking(false);
     };
-  }, [hasActiveDelivery]);
+  }, [hasActiveDelivery, trackingRetry]);
 
   // Manually share the current GPS location when needed.
   const handleShareLocation = () => {
@@ -233,6 +265,7 @@ function DeliveryDashboard() {
       });
 
       setIsAvailable(Boolean(response.data.available));
+
       setSuccess(
         response.data.message ||
           (nextAvailability
@@ -448,7 +481,9 @@ function DeliveryDashboard() {
 
               <div
                 className={`delivery-location-tracking-status ${
-                  automaticTracking ? "tracking-active" : "tracking-inactive"
+                  automaticTracking
+                    ? "tracking-active"
+                    : "tracking-inactive"
                 }`}
               >
                 <span />
@@ -456,6 +491,25 @@ function DeliveryDashboard() {
                   ? "Automatic GPS tracking is active"
                   : "Automatic GPS tracking is off"}
               </div>
+
+              {trackingMessage && (
+                <p className="delivery-location-message" role="status">
+                  {trackingMessage}
+                </p>
+              )}
+
+              {hasActiveDelivery && !automaticTracking && (
+                <button
+                  type="button"
+                  className="delivery-progress-button"
+                  onClick={() =>
+                    setTrackingRetry((previous) => previous + 1)
+                  }
+                  disabled={Boolean(actionLoading)}
+                >
+                  Retry Automatic Tracking
+                </button>
+              )}
 
               <button
                 type="button"
