@@ -13,6 +13,9 @@ const orderSteps = [
   "DELIVERED",
 ];
 
+const LIVE_THRESHOLD_MS = 30 * 1000;
+const DELAYED_THRESHOLD_MS = 60 * 1000;
+
 const formatStatus = (status) => {
   if (!status) return "Unknown";
 
@@ -23,6 +26,47 @@ const formatStatus = (status) => {
     .join(" ");
 };
 
+// Backend LocalDateTime values do not contain a timezone.
+// Interpret them as India Standard Time.
+const parseLocationDate = (value) => {
+  if (!value) return null;
+
+  let dateValue = value;
+
+  if (
+    typeof dateValue === "string" &&
+    !/[zZ]|[+-]\d{2}:\d{2}$/.test(dateValue)
+  ) {
+    dateValue = `${dateValue}+05:30`;
+  }
+
+  const parsedDate = new Date(dateValue);
+
+  return Number.isNaN(parsedDate.getTime()) ? null : parsedDate;
+};
+
+const getRelativeUpdateTime = (ageMs) => {
+  if (ageMs < 10 * 1000) {
+    return "Updated just now";
+  }
+
+  const seconds = Math.floor(ageMs / 1000);
+
+  if (seconds < 60) {
+    return `Updated ${seconds} seconds ago`;
+  }
+
+  const minutes = Math.floor(seconds / 60);
+
+  if (minutes < 60) {
+    return `Updated ${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+
+  return `Updated ${hours} hour${hours === 1 ? "" : "s"} ago`;
+};
+
 function OrderTracking({ status }) {
   const currentStatus = status?.toUpperCase();
   const currentIndex = orderSteps.indexOf(currentStatus);
@@ -31,6 +75,7 @@ function OrderTracking({ status }) {
     return (
       <div className="tracking-cancelled">
         <span className="tracking-cancelled-icon">✕</span>
+
         <div>
           <strong>Order Cancelled</strong>
           <p>This order has been cancelled.</p>
@@ -47,6 +92,7 @@ function OrderTracking({ status }) {
         {orderSteps.map((step, index) => {
           const completed =
             currentIndex >= 0 && index <= currentIndex;
+
           const active = index === currentIndex;
 
           return (
@@ -59,6 +105,7 @@ function OrderTracking({ status }) {
               <div className="tracking-indicator">
                 {completed ? "✓" : index + 1}
               </div>
+
               <span>{formatStatus(step)}</span>
             </div>
           );
@@ -84,6 +131,7 @@ function DeliveryLocation({ orderId, status }) {
   const [location, setLocation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [locationError, setLocationError] = useState("");
+  const [currentTime, setCurrentTime] = useState(Date.now());
 
   const currentStatus = status?.toUpperCase();
 
@@ -108,7 +156,7 @@ function DeliveryLocation({ orderId, status }) {
       } catch (err) {
         if (isMounted) {
           setLocationError(
-            "Delivery location is not available yet. The partner may not have shared GPS or may not be assigned."
+            "Unable to refresh the delivery partner's GPS location. The partner may have a GPS or network connection problem."
           );
         }
       } finally {
@@ -124,11 +172,10 @@ function DeliveryLocation({ orderId, status }) {
 
     if (isFinished) {
       setLoading(false);
-      setLocationError("");
     } else {
       fetchLocation();
 
-      // Refresh location every 10 seconds while the order is active.
+      // Fetch the latest delivery location every 10 seconds.
       intervalId = setInterval(fetchLocation, 10000);
     }
 
@@ -141,9 +188,59 @@ function DeliveryLocation({ orderId, status }) {
     };
   }, [orderId, isFinished]);
 
+  // Refresh the displayed GPS age every five seconds.
+  useEffect(() => {
+    if (isFinished) {
+      return;
+    }
+
+    const timerId = setInterval(() => {
+      setCurrentTime(Date.now());
+    }, 5000);
+
+    return () => clearInterval(timerId);
+  }, [isFinished]);
+
   const hasCoordinates =
     Number.isFinite(location?.latitude) &&
     Number.isFinite(location?.longitude);
+
+  const updatedAt = parseLocationDate(
+    location?.locationUpdatedAt
+  );
+
+  const ageMs = updatedAt
+    ? Math.max(0, currentTime - updatedAt.getTime())
+    : null;
+
+  let trackingStatus = "unavailable";
+  let trackingLabel = "Location Unavailable";
+  let trackingMessage =
+    "Waiting for the delivery partner to share their GPS location.";
+
+  if (hasCoordinates && updatedAt && ageMs !== null) {
+    if (ageMs <= LIVE_THRESHOLD_MS) {
+      trackingStatus = "live";
+      trackingLabel = "Live";
+      trackingMessage =
+        "The delivery partner's location is updating normally.";
+    } else if (ageMs <= DELAYED_THRESHOLD_MS) {
+      trackingStatus = "delayed";
+      trackingLabel = "Delayed";
+      trackingMessage =
+        "The latest GPS location is slightly delayed. Please wait for the next update.";
+    } else {
+      trackingStatus = "stale";
+      trackingLabel = "Stale";
+      trackingMessage =
+        "The GPS location has not been updated recently. The delivery partner may have a GPS or network connection problem.";
+    }
+  } else if (hasCoordinates && !updatedAt) {
+    trackingStatus = "unavailable";
+    trackingLabel = "Update Time Unavailable";
+    trackingMessage =
+      "A GPS location is available, but its update time cannot be verified.";
+  }
 
   const mapUrl = hasCoordinates
     ? `https://maps.google.com/maps?q=${location.latitude},${location.longitude}&z=16&output=embed`
@@ -160,12 +257,6 @@ function DeliveryLocation({ orderId, status }) {
           <span className="customer-location-icon">📍</span>
           <h3>Delivery Partner Location</h3>
         </div>
-
-        {!isFinished && (
-          <span className="location-live-indicator">
-            <span /> Live updates
-          </span>
-        )}
       </div>
 
       {isFinished ? (
@@ -177,59 +268,95 @@ function DeliveryLocation({ orderId, status }) {
         <p className="customer-location-message">
           Fetching delivery partner location...
         </p>
-      ) : hasCoordinates ? (
+      ) : (
         <>
-          <div className="customer-location-partner">
-            <strong>
-              {location.partnerName || "Delivery Partner"}
-            </strong>
-            <span>Assigned delivery partner</span>
-          </div>
+          <div className="customer-location-tracking-status">
+            <span
+              className={`location-status-badge ${trackingStatus}`}
+              role="status"
+            >
+              <span />
+              {trackingLabel}
+            </span>
 
-          <div className="customer-location-map-container">
-            <iframe
-              title="Live delivery partner location"
-              src={mapUrl}
-              width="100%"
-              height="320"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              allowFullScreen
-            />
-          </div>
-
-          <div className="customer-location-coordinates">
-            <p>
-              <strong>Latitude:</strong>{" "}
-              {location.latitude}
+            <p
+              className={`tracking-status-message ${trackingStatus}`}
+              role="status"
+            >
+              {trackingMessage}
             </p>
-            <p>
-              <strong>Longitude:</strong>{" "}
-              {location.longitude}
-            </p>
+
+            {updatedAt && (
+              <p className="customer-location-updated">
+                {getRelativeUpdateTime(ageMs)}
+                {" · "}
+                Last updated:{" "}
+                {updatedAt.toLocaleString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                })}
+              </p>
+            )}
           </div>
 
-          {location.locationUpdatedAt && (
-            <p className="customer-location-updated">
-              Last updated:{" "}
-              {new Date(location.locationUpdatedAt).toLocaleString("en-IN")}
+          {locationError && (
+            <p
+              className="customer-location-refresh-warning"
+              role="alert"
+            >
+              {locationError}
             </p>
           )}
 
-          <a
-            href={externalMapUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="customer-location-map-btn"
-          >
-            Open Location in Google Maps →
-          </a>
+          {hasCoordinates ? (
+            <>
+              <div className="customer-location-partner">
+                <strong>
+                  {location.partnerName || "Delivery Partner"}
+                </strong>
+
+                <span>Assigned delivery partner</span>
+              </div>
+
+              <div className="customer-location-map-container">
+                <iframe
+                  title="Delivery partner location"
+                  src={mapUrl}
+                  width="100%"
+                  height="320"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  allowFullScreen
+                />
+              </div>
+
+              <div className="customer-location-coordinates">
+                <p>
+                  <strong>Latitude:</strong>{" "}
+                  {location.latitude}
+                </p>
+
+                <p>
+                  <strong>Longitude:</strong>{" "}
+                  {location.longitude}
+                </p>
+              </div>
+
+              <a
+                href={externalMapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="customer-location-map-btn"
+              >
+                Open Location in Google Maps →
+              </a>
+            </>
+          ) : (
+            <p className="customer-location-message" role="status">
+              {locationError ||
+                "The delivery partner's GPS location is not available yet."}
+            </p>
+          )}
         </>
-      ) : (
-        <p className="customer-location-message" role="status">
-          {locationError ||
-            "The delivery partner's GPS location is not available yet."}
-        </p>
       )}
     </section>
   );
@@ -254,7 +381,10 @@ function MyOrders() {
       setError("");
 
       const response = await api.get("/orders/my-orders");
-      setOrders(Array.isArray(response.data) ? response.data : []);
+
+      setOrders(
+        Array.isArray(response.data) ? response.data : []
+      );
     } catch (err) {
       console.error("Unable to load orders:", err);
       setError("Unable to load your orders. Please try again.");
@@ -300,6 +430,7 @@ function MyOrders() {
         <div className="orders-state-icon">!</div>
         <h2>Couldn't load your orders</h2>
         <p>{error}</p>
+
         <button
           className="orders-primary-btn"
           onClick={() => fetchMyOrders()}
@@ -317,8 +448,12 @@ function MyOrders() {
           <span className="orders-eyebrow">
             Your FoodieExpress history
           </span>
+
           <h1>My Orders</h1>
-          <p>Track your orders and revisit your delicious choices.</p>
+
+          <p>
+            Track your orders and revisit your delicious choices.
+          </p>
         </div>
 
         <button
@@ -340,11 +475,14 @@ function MyOrders() {
       {orders.length === 0 ? (
         <section className="orders-empty">
           <div className="orders-empty-icon">🍽️</div>
+
           <h2>No orders yet</h2>
+
           <p>
-            Your next delicious meal is waiting. Explore our restaurants
-            and place your first order!
+            Your next delicious meal is waiting. Explore our
+            restaurants and place your first order!
           </p>
+
           <Link to="/restaurants" className="orders-primary-btn">
             Explore Restaurants
           </Link>
@@ -358,6 +496,7 @@ function MyOrders() {
                   <span className="order-reference">
                     ORDER REFERENCE
                   </span>
+
                   <h2>Order #{order.id}</h2>
                 </div>
 
@@ -373,6 +512,7 @@ function MyOrders() {
               <div className="order-overview">
                 <div className="order-overview-item">
                   <span className="order-info-icon">₹</span>
+
                   <div>
                     <small>Total Amount</small>
                     <strong>₹{order.totalAmount}</strong>
@@ -381,11 +521,15 @@ function MyOrders() {
 
                 <div className="order-overview-item">
                   <span className="order-info-icon">📅</span>
+
                   <div>
                     <small>Order Date</small>
+
                     <strong>
                       {order.orderDate
-                        ? new Date(order.orderDate).toLocaleString("en-IN")
+                        ? new Date(order.orderDate).toLocaleString(
+                            "en-IN"
+                          )
                         : "Not available"}
                     </strong>
                   </div>
@@ -394,10 +538,13 @@ function MyOrders() {
 
               <div className="order-address">
                 <span aria-hidden="true">📍</span>
+
                 <div>
                   <small>Delivery Address</small>
+
                   <p>
-                    {order.deliveryAddress || "Address not available"}
+                    {order.deliveryAddress ||
+                      "Address not available"}
                   </p>
                 </div>
               </div>
@@ -406,12 +553,14 @@ function MyOrders() {
 
               <div className="order-card-footer">
                 <span>Thank you for choosing FoodieExpress!</span>
+
                 <button
                   className="view-details-btn"
                   onClick={() => handleViewDetails(order.id)}
                   disabled={detailsLoading}
                 >
-                  View Details <span aria-hidden="true">→</span>
+                  View Details{" "}
+                  <span aria-hidden="true">→</span>
                 </button>
               </div>
             </article>
@@ -433,6 +582,7 @@ function MyOrders() {
               <span className="orders-eyebrow">
                 Your order breakdown
               </span>
+
               <h2>Order #{selectedOrder.id} Details</h2>
             </div>
 
@@ -451,10 +601,12 @@ function MyOrders() {
             <div className="order-item" key={item.id}>
               <div className="order-item-name">
                 <strong>{item.foodName}</strong>
+
                 <span>
                   {item.quantity} × ₹{item.price}
                 </span>
               </div>
+
               <strong>₹{item.subtotal}</strong>
             </div>
           ))}

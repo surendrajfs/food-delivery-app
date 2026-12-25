@@ -5,7 +5,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -51,8 +50,8 @@ public class PaymentService {
             CartItemRepository cartItemRepository,
             PaymentAttemptRepository paymentAttemptRepository,
             PaidOrderService paidOrderService,
-            @Value("${razorpay.key-id}") String keyId,
-            @Value("${razorpay.key-secret}") String keySecret) {
+            @Value("${razorpay.key-id:}") String keyId,
+            @Value("${razorpay.key-secret:}") String keySecret) {
 
         this.restClient = restClientBuilder
                 .baseUrl(RAZORPAY_API)
@@ -66,10 +65,20 @@ public class PaymentService {
         this.keySecret = keySecret;
     }
 
+    private void ensureRazorpayConfigured() {
+        if (keyId == null || keyId.isBlank()
+                || keySecret == null || keySecret.isBlank()) {
+            throw new RuntimeException(
+                    "Razorpay is not configured. Please contact the administrator.");
+        }
+    }
+
     @Transactional
     public CreatePaymentResponse createPaymentOrder(
             String email,
             String deliveryAddress) {
+
+        ensureRazorpayConfigured();
 
         if (deliveryAddress == null || deliveryAddress.isBlank()) {
             throw new RuntimeException("Delivery address is required");
@@ -185,6 +194,8 @@ public class PaymentService {
             String email,
             VerifyPaymentRequest request) {
 
+        ensureRazorpayConfigured();
+
         if (request == null
                 || isBlank(request.getRazorpayOrderId())
                 || isBlank(request.getRazorpayPaymentId())
@@ -295,6 +306,8 @@ public class PaymentService {
             String email,
             String razorpayOrderId,
             String razorpayPaymentId) {
+
+        ensureRazorpayConfigured();
 
         if (isBlank(razorpayOrderId)
                 || isBlank(razorpayPaymentId)) {

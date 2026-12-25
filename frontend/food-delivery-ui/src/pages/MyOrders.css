@@ -785,3 +785,99 @@
     height: 260px;
   }
 }
+
+/* Day 40 - Customer GPS freshness indicators */
+
+.customer-location-tracking-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.location-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 7px 12px;
+  border-radius: 30px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.location-status-badge > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.location-status-badge.live {
+  background: #e5f4e9;
+  color: #16803c;
+}
+
+.location-status-badge.delayed {
+  background: #fff4dc;
+  color: #a45d12;
+}
+
+.location-status-badge.stale,
+.location-status-badge.unavailable {
+  background: #fff0ef;
+  color: #c03932;
+}
+
+.tracking-status-message {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 9px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.tracking-status-message.live {
+  background: #e5f4e9;
+  color: #16803c;
+}
+
+.tracking-status-message.delayed {
+  background: #fff4dc;
+  color: #925a12;
+}
+
+.tracking-status-message.stale,
+.tracking-status-message.unavailable {
+  background: #fff0ef;
+  color: #b8322b;
+}
+
+.customer-location-updated {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.customer-location-refresh-warning {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff4dc;
+  color: #925a12;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .location-status-badge {
+    font-size: 0.72rem;
+  }
+
+  .tracking-status-message {
+    font-size: 0.8rem;
+  }
+}
