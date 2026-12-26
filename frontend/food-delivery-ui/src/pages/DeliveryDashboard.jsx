@@ -134,7 +134,6 @@ function DeliveryDashboard() {
         if (!isCurrent || requestInProgress) return;
 
         const now = Date.now();
-
         if (now < nextUpdateAllowedAt) return;
 
         const { latitude, longitude } = position.coords;
@@ -177,10 +176,8 @@ function DeliveryDashboard() {
         if (!isCurrent) return;
 
         const message = getLocationErrorMessage(geoError);
-
         setTrackingMessage(message);
 
-        // Permission denial requires user action in browser settings.
         if (geoError.code === 1) {
           stopWatcher();
           setAutomaticTracking(false);
@@ -322,17 +319,266 @@ function DeliveryDashboard() {
     }
   };
 
+  // Day 41: Delivery performance statistics.
   const assignedCount = orders.filter(
     (order) => order.assignmentStatus === "ASSIGNED"
-  ).length;
-
-  const acceptedCount = orders.filter(
-    (order) => order.assignmentStatus === "ACCEPTED"
   ).length;
 
   const rejectedCount = orders.filter(
     (order) => order.assignmentStatus === "REJECTED"
   ).length;
+
+  const completedOrders = orders.filter(
+    (order) => order.orderStatus === "DELIVERED"
+  );
+
+  const activeOrders = orders.filter(
+    (order) =>
+      order.assignmentStatus === "ACCEPTED" &&
+      !["DELIVERED", "CANCELLED"].includes(order.orderStatus)
+  );
+
+  const completedCount = completedOrders.length;
+  const activeDeliveryCount = activeOrders.length;
+
+  // Reusable order card for both active and completed history.
+  const renderOrderCard = (order) => {
+    const assignmentStatus = order.assignmentStatus;
+    const orderStatus = order.orderStatus;
+
+    const isAssigned = assignmentStatus === "ASSIGNED";
+    const isAccepted = assignmentStatus === "ACCEPTED";
+
+    const isActionLoading = actionLoading?.orderId === order.id;
+
+    const canPickup =
+      isAccepted &&
+      ![
+        "PICKED_UP",
+        "OUT_FOR_DELIVERY",
+        "DELIVERED",
+        "CANCELLED",
+      ].includes(orderStatus);
+
+    return (
+      <article className="delivery-order-card" key={order.id}>
+        <div className="delivery-order-top">
+          <div>
+            <span className="delivery-order-label">ORDER</span>
+            <h3>#{order.id}</h3>
+          </div>
+
+          <div className="delivery-status-group">
+            <span
+              className={`delivery-status delivery-assignment-${(
+                assignmentStatus || "unknown"
+              ).toLowerCase()}`}
+            >
+              {assignmentStatus || "UNKNOWN"}
+            </span>
+
+            <span
+              className={`delivery-status delivery-order-status-${(
+                orderStatus || "unknown"
+              ).toLowerCase()}`}
+            >
+              {orderStatus || "UNKNOWN"}
+            </span>
+          </div>
+        </div>
+
+        <div className="delivery-order-details">
+          <div className="delivery-detail-block">
+            <h4>Customer Details</h4>
+
+            <p>
+              <strong>Name:</strong>{" "}
+              {order.customerName || "Not available"}
+            </p>
+
+            <p>
+              <strong>Email:</strong>{" "}
+              {order.customerEmail || "Not available"}
+            </p>
+
+            <p>
+              <strong>Phone:</strong>{" "}
+              {order.customerPhone ? (
+                <a href={`tel:${order.customerPhone}`}>
+                  {order.customerPhone}
+                </a>
+              ) : (
+                "Not available"
+              )}
+            </p>
+          </div>
+
+          <div className="delivery-detail-block">
+            <h4>Delivery Address</h4>
+
+            <p className="delivery-address">
+              📍 {order.deliveryAddress || "Not available"}
+            </p>
+
+            <h4 className="delivery-restaurant-heading">Restaurant</h4>
+
+            <p>
+              {order.restaurantNames?.length
+                ? order.restaurantNames.join(", ")
+                : "Not available"}
+            </p>
+          </div>
+        </div>
+
+        <div className="delivery-items-section">
+          <h4>Order Items</h4>
+
+          {order.items?.length ? (
+            <div className="delivery-items-list">
+              {order.items.map((item) => (
+                <div className="delivery-item" key={item.id}>
+                  <div>
+                    <strong>{item.foodName}</strong>
+                    <span>Quantity: {item.quantity}</span>
+                  </div>
+
+                  <strong>
+                    ₹
+                    {Number(
+                      item.subtotal ?? item.price * item.quantity
+                    ).toFixed(2)}
+                  </strong>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p>No item details available.</p>
+          )}
+        </div>
+
+        <div className="delivery-order-footer">
+          <div>
+            <span>Order Date</span>
+            <p>{formatDate(order.orderDate)}</p>
+          </div>
+
+          <div className="delivery-total">
+            <span>Customer Order Total</span>
+            <strong>
+              ₹{Number(order.totalAmount || 0).toFixed(2)}
+            </strong>
+          </div>
+        </div>
+
+        {isAssigned && (
+          <div className="delivery-actions">
+            <button
+              type="button"
+              className="delivery-accept-button"
+              disabled={Boolean(actionLoading)}
+              onClick={() => handleAssignmentAction(order.id, "accept")}
+            >
+              {isActionLoading && actionLoading.action === "accept"
+                ? "Accepting..."
+                : "✓ Accept Assignment"}
+            </button>
+
+            <button
+              type="button"
+              className="delivery-reject-button"
+              disabled={Boolean(actionLoading)}
+              onClick={() => handleAssignmentAction(order.id, "reject")}
+            >
+              {isActionLoading && actionLoading.action === "reject"
+                ? "Rejecting..."
+                : "✕ Reject Assignment"}
+            </button>
+          </div>
+        )}
+
+        {isAccepted && (
+          <div className="delivery-progress-actions">
+            {canPickup && (
+              <button
+                type="button"
+                className="delivery-progress-button"
+                disabled={Boolean(actionLoading)}
+                onClick={() =>
+                  handleDeliveryStatusAction(
+                    order.id,
+                    "pickup",
+                    "Order picked up successfully."
+                  )
+                }
+              >
+                {isActionLoading && actionLoading.action === "pickup"
+                  ? "Updating..."
+                  : "📦 Mark as Picked Up"}
+              </button>
+            )}
+
+            {orderStatus === "PICKED_UP" && (
+              <button
+                type="button"
+                className="delivery-progress-button"
+                disabled={Boolean(actionLoading)}
+                onClick={() =>
+                  handleDeliveryStatusAction(
+                    order.id,
+                    "out-for-delivery",
+                    "Order is now out for delivery."
+                  )
+                }
+              >
+                {isActionLoading &&
+                actionLoading.action === "out-for-delivery"
+                  ? "Updating..."
+                  : "🚚 Out for Delivery"}
+              </button>
+            )}
+
+            {orderStatus === "OUT_FOR_DELIVERY" && (
+              <button
+                type="button"
+                className="delivery-complete-button"
+                disabled={Boolean(actionLoading)}
+                onClick={() =>
+                  handleDeliveryStatusAction(
+                    order.id,
+                    "delivered",
+                    "Order delivered successfully."
+                  )
+                }
+              >
+                {isActionLoading && actionLoading.action === "delivered"
+                  ? "Updating..."
+                  : "✓ Mark as Delivered"}
+              </button>
+            )}
+
+            {orderStatus === "DELIVERED" && (
+              <div className="delivery-completed-message">
+                ✓ This order has been delivered successfully.
+              </div>
+            )}
+
+            {orderStatus === "CANCELLED" && (
+              <div className="delivery-rejected-message">
+                This order has been cancelled.
+              </div>
+            )}
+          </div>
+        )}
+
+        {assignmentStatus === "REJECTED" && (
+          <div className="delivery-rejected-message">
+            This assignment was rejected. It may appear again if the admin
+            reassigns it.
+          </div>
+        )}
+      </article>
+    );
+  };
 
   if (loading) {
     return (
@@ -550,9 +796,10 @@ function DeliveryDashboard() {
         )}
       </section>
 
+      {/* Day 41: Delivery performance statistics */}
       <section className="delivery-stats">
         <div className="delivery-stat-card">
-          <span>Total Orders</span>
+          <span>Total Assigned Orders</span>
           <strong>{orders.length}</strong>
         </div>
 
@@ -562,297 +809,98 @@ function DeliveryDashboard() {
         </div>
 
         <div className="delivery-stat-card">
-          <span>Accepted</span>
-          <strong>{acceptedCount}</strong>
+          <span>Active Deliveries</span>
+          <strong>{activeDeliveryCount}</strong>
         </div>
 
         <div className="delivery-stat-card">
-          <span>Rejected</span>
+          <span>Completed Deliveries</span>
+          <strong>{completedCount}</strong>
+        </div>
+
+        <div className="delivery-stat-card">
+          <span>Rejected Assignments</span>
           <strong>{rejectedCount}</strong>
         </div>
       </section>
 
+      {/* Active and pending orders */}
       <section className="delivery-orders-section">
         <div className="delivery-section-heading">
           <div>
-            <h2>My Assigned Orders</h2>
-            <p>Orders assigned to your delivery partner account.</p>
+            <h2>My Active Orders</h2>
+            <p>
+              New assignments and orders that still require delivery action.
+            </p>
           </div>
         </div>
 
-        {orders.length === 0 ? (
+        {activeOrders.length === 0 && assignedCount === 0 ? (
           <div className="delivery-empty">
             <div className="delivery-empty-icon">📦</div>
-            <h3>No Assigned Orders</h3>
+            <h3>No Active Orders</h3>
             <p>
-              You don't have any delivery assignments right now.
-              Check again later.
+              You currently have no new assignments or active deliveries.
             </p>
           </div>
         ) : (
           <div className="delivery-order-list">
-            {orders.map((order) => {
-              const assignmentStatus = order.assignmentStatus;
-              const orderStatus = order.orderStatus;
-
-              const isAssigned = assignmentStatus === "ASSIGNED";
-              const isAccepted = assignmentStatus === "ACCEPTED";
-
-              const isActionLoading =
-                actionLoading?.orderId === order.id;
-
-              const canPickup =
-                isAccepted &&
-                ![
-                  "PICKED_UP",
-                  "OUT_FOR_DELIVERY",
-                  "DELIVERED",
-                  "CANCELLED",
-                ].includes(orderStatus);
-
-              return (
-                <article
-                  className="delivery-order-card"
-                  key={order.id}
-                >
-                  <div className="delivery-order-top">
-                    <div>
-                      <span className="delivery-order-label">
-                        ORDER
-                      </span>
-                      <h3>#{order.id}</h3>
-                    </div>
-
-                    <div className="delivery-status-group">
-                      <span
-                        className={`delivery-status delivery-assignment-${(
-                          assignmentStatus || "unknown"
-                        ).toLowerCase()}`}
-                      >
-                        {assignmentStatus || "UNKNOWN"}
-                      </span>
-
-                      <span
-                        className={`delivery-status delivery-order-status-${(
-                          orderStatus || "unknown"
-                        ).toLowerCase()}`}
-                      >
-                        {orderStatus || "UNKNOWN"}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="delivery-order-details">
-                    <div className="delivery-detail-block">
-                      <h4>Customer Details</h4>
-
-                      <p>
-                        <strong>Name:</strong>{" "}
-                        {order.customerName || "Not available"}
-                      </p>
-
-                      <p>
-                        <strong>Email:</strong>{" "}
-                        {order.customerEmail || "Not available"}
-                      </p>
-
-                      <p>
-                        <strong>Phone:</strong>{" "}
-                        {order.customerPhone ? (
-                          <a href={`tel:${order.customerPhone}`}>
-                            {order.customerPhone}
-                          </a>
-                        ) : (
-                          "Not available"
-                        )}
-                      </p>
-                    </div>
-
-                    <div className="delivery-detail-block">
-                      <h4>Delivery Address</h4>
-
-                      <p className="delivery-address">
-                        📍 {order.deliveryAddress || "Not available"}
-                      </p>
-
-                      <h4 className="delivery-restaurant-heading">
-                        Restaurant
-                      </h4>
-
-                      <p>
-                        {order.restaurantNames?.length
-                          ? order.restaurantNames.join(", ")
-                          : "Not available"}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="delivery-items-section">
-                    <h4>Order Items</h4>
-
-                    {order.items?.length ? (
-                      <div className="delivery-items-list">
-                        {order.items.map((item) => (
-                          <div
-                            className="delivery-item"
-                            key={item.id}
-                          >
-                            <div>
-                              <strong>{item.foodName}</strong>
-                              <span>
-                                Quantity: {item.quantity}
-                              </span>
-                            </div>
-
-                            <strong>
-                              ₹
-                              {Number(
-                                item.subtotal ??
-                                  item.price * item.quantity
-                              ).toFixed(2)}
-                            </strong>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p>No item details available.</p>
-                    )}
-                  </div>
-
-                  <div className="delivery-order-footer">
-                    <div>
-                      <span>Order Date</span>
-                      <p>{formatDate(order.orderDate)}</p>
-                    </div>
-
-                    <div className="delivery-total">
-                      <span>Total Amount</span>
-                      <strong>
-                        ₹{Number(order.totalAmount || 0).toFixed(2)}
-                      </strong>
-                    </div>
-                  </div>
-
-                  {isAssigned && (
-                    <div className="delivery-actions">
-                      <button
-                        type="button"
-                        className="delivery-accept-button"
-                        disabled={Boolean(actionLoading)}
-                        onClick={() =>
-                          handleAssignmentAction(order.id, "accept")
-                        }
-                      >
-                        {isActionLoading &&
-                        actionLoading.action === "accept"
-                          ? "Accepting..."
-                          : "✓ Accept Assignment"}
-                      </button>
-
-                      <button
-                        type="button"
-                        className="delivery-reject-button"
-                        disabled={Boolean(actionLoading)}
-                        onClick={() =>
-                          handleAssignmentAction(order.id, "reject")
-                        }
-                      >
-                        {isActionLoading &&
-                        actionLoading.action === "reject"
-                          ? "Rejecting..."
-                          : "✕ Reject Assignment"}
-                      </button>
-                    </div>
-                  )}
-
-                  {isAccepted && (
-                    <div className="delivery-progress-actions">
-                      {canPickup && (
-                        <button
-                          type="button"
-                          className="delivery-progress-button"
-                          disabled={Boolean(actionLoading)}
-                          onClick={() =>
-                            handleDeliveryStatusAction(
-                              order.id,
-                              "pickup",
-                              "Order picked up successfully."
-                            )
-                          }
-                        >
-                          {isActionLoading &&
-                          actionLoading.action === "pickup"
-                            ? "Updating..."
-                            : "📦 Mark as Picked Up"}
-                        </button>
-                      )}
-
-                      {orderStatus === "PICKED_UP" && (
-                        <button
-                          type="button"
-                          className="delivery-progress-button"
-                          disabled={Boolean(actionLoading)}
-                          onClick={() =>
-                            handleDeliveryStatusAction(
-                              order.id,
-                              "out-for-delivery",
-                              "Order is now out for delivery."
-                            )
-                          }
-                        >
-                          {isActionLoading &&
-                          actionLoading.action === "out-for-delivery"
-                            ? "Updating..."
-                            : "🚚 Out for Delivery"}
-                        </button>
-                      )}
-
-                      {orderStatus === "OUT_FOR_DELIVERY" && (
-                        <button
-                          type="button"
-                          className="delivery-complete-button"
-                          disabled={Boolean(actionLoading)}
-                          onClick={() =>
-                            handleDeliveryStatusAction(
-                              order.id,
-                              "delivered",
-                              "Order delivered successfully."
-                            )
-                          }
-                        >
-                          {isActionLoading &&
-                          actionLoading.action === "delivered"
-                            ? "Updating..."
-                            : "✓ Mark as Delivered"}
-                        </button>
-                      )}
-
-                      {orderStatus === "DELIVERED" && (
-                        <div className="delivery-completed-message">
-                          ✓ This order has been delivered successfully.
-                        </div>
-                      )}
-
-                      {orderStatus === "CANCELLED" && (
-                        <div className="delivery-rejected-message">
-                          This order has been cancelled.
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {assignmentStatus === "REJECTED" && (
-                    <div className="delivery-rejected-message">
-                      This assignment was rejected. It may appear again
-                      if the admin reassigns it.
-                    </div>
-                  )}
-                </article>
-              );
-            })}
+            {orders
+              .filter(
+                (order) =>
+                  order.orderStatus !== "DELIVERED" &&
+                  order.orderStatus !== "CANCELLED" &&
+                  order.assignmentStatus !== "REJECTED"
+              )
+              .map(renderOrderCard)}
           </div>
         )}
       </section>
+
+      {/* Day 41: Completed delivery history */}
+      <section className="delivery-orders-section delivery-history-section">
+        <div className="delivery-section-heading">
+          <div>
+            <h2>Completed Delivery History</h2>
+            <p>
+              Your successfully delivered orders, sorted by most recent.
+            </p>
+          </div>
+        </div>
+
+        {completedOrders.length === 0 ? (
+          <div className="delivery-empty">
+            <div className="delivery-empty-icon">✓</div>
+            <h3>No Completed Deliveries Yet</h3>
+            <p>
+              Your completed delivery records will appear here after
+              successful deliveries.
+            </p>
+          </div>
+        ) : (
+          <div className="delivery-order-list">
+            {completedOrders.map(renderOrderCard)}
+          </div>
+        )}
+      </section>
+
+      {/* Rejected assignments */}
+      {rejectedCount > 0 && (
+        <section className="delivery-orders-section">
+          <div className="delivery-section-heading">
+            <h2>Rejected Assignments</h2>
+            <p>Assignments you previously rejected.</p>
+          </div>
+
+          <div className="delivery-order-list">
+            {orders
+              .filter(
+                (order) => order.assignmentStatus === "REJECTED"
+              )
+              .map(renderOrderCard)}
+          </div>
+        </section>
+      )}
     </main>
   );
 }
